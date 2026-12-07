@@ -290,6 +290,40 @@ async function api(path, params = {}) {
   return j.data;
 }
 const loading = () => { view.innerHTML = '<div class="spin">Loading from the API…</div>'; };
+// OmniSave-style download: the file host answers page fetches but refuses
+// plain browser navigation to a file with 429, so fetch the file in the page,
+// save the blob under a clean filename, and fall back to a plain link if the
+// fetch itself fails. (The host sends Access-Control-Allow-Origin: *, so the
+// blob is readable cross-origin.)
+const safeName = (s) => String(s || "download").replace(/[^\w\-]+/g, "_").replace(/_+/g, "_").slice(0, 80);
+async function downloadFile(url, filename, btn) {
+  const label = btn ? btn.textContent : "";
+  const set = (t) => { if (btn) btn.textContent = t; };
+  try {
+    set("Downloading…");
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    set("Saving…");
+    const blob = await r.blob();
+    const obj = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = obj; a.download = filename || "download";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(obj), 10000);
+    set("Downloaded ✓");
+    setTimeout(() => set(label), 4000);
+  } catch (e) {
+    set(label);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename || ""; a.target = "_blank"; a.rel = "noreferrer";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+}
+function bindDownloads(box) {
+  box.querySelectorAll("[data-dl]").forEach((el) => {
+    el.onclick = (ev) => { ev.preventDefault(); downloadFile(el.dataset.url, el.dataset.fn, el); };
+  });
+}
 const showErr = (e) => { view.innerHTML = `<div class="err">⚠ ${esc(e.message || e)}</div>`; };
 const ctx = { staffId: "", link: "", leagueId: "", matchId: "", novelId: "", fileUrl: "", shortId: "" };
 
@@ -446,7 +480,7 @@ async function openTitle(subjectId) {
     if (seasons.length) renderEps(seasons[0]);
     const firstEp = seasons.length ? { se: seasons[0].season ?? 1, ep: (epsOf(seasons[0])[0] || { n: 1 }).n } : { se: 0, ep: 0 };
     document.getElementById("watchBtn").onclick = () => watch(subjectId, s.detailPath || "", firstEp.se, firstEp.ep);
-    document.getElementById("dlBtn").onclick = () => downloadLinks(subjectId, s.detailPath || "", 0, 0);
+    document.getElementById("dlBtn").onclick = () => downloadLinks(subjectId, s.detailPath || "", firstEp.se, firstEp.ep, s.title || "");
   } catch (e) { showErr(e); }
 }
 
@@ -463,13 +497,14 @@ async function watch(subjectId, detailPath, season, episode) {
   } catch (e) { box.innerHTML = `<div class="err">⚠ ${esc(e.message)}</div>`; }
 }
 
-async function downloadLinks(subjectId, detailPath, season, episode) {
+async function downloadLinks(subjectId, detailPath, season, episode, title) {
   const box = document.getElementById("playBox");
   box.innerHTML = '<div class="spin">Getting download links…</div>';
   try {
     const d = await api("/api/v1/movies/download", { subjectId, detailPath, season, episode });
-    box.innerHTML = `<h2 style="margin-top:4px">Download</h2><div class="list">${(d.downloads || []).map((x) => `<div class="item"><div class="grow"><b>${esc(x.quality)}</b> · MP4<small>${x.size ? (x.size / 1048576).toFixed(0) + " MB · " : ""}direct file</small></div><a class="btn" href="${esc(x.url)}" download rel="noreferrer" target="_blank">Download</a></div>`).join("")}</div>` +
-      ((d.subtitles || []).length ? `<p class="muted" style="margin-top:8px">Subtitles: ${d.subtitles.map((sb) => `<a href="${esc(sb.url)}" target="_blank" rel="noreferrer">${esc(sb.language || sb.code)}</a>`).join(" · ")}</p>` : "");
+    box.innerHTML = `<h2 style="margin-top:4px">Download</h2><div class="list">${(d.downloads || []).map((x) => `<div class="item"><div class="grow"><b>${esc(x.quality)}</b> · MP4<small>${x.size ? (x.size / 1048576).toFixed(0) + " MB · " : ""}direct file</small></div><button class="btn" data-dl data-url="${esc(x.url)}" data-fn="${esc(safeName(title) + "_" + x.quality + ".mp4")}">Download</button></div>`).join("")}</div>` +
+      ((d.subtitles || []).length ? `<p class="muted" style="margin-top:8px">Subtitles: ${d.subtitles.map((sb) => `<a href="#" data-dl data-url="${esc(sb.url)}" data-fn="${esc(safeName(title) + "_" + (sb.language || sb.code || "subtitle") + ".srt")}">${esc(sb.language || sb.code)}</a>`).join(" · ")}</p>` : "");
+    bindDownloads(box);
   } catch (e) { box.innerHTML = `<div class="err">⚠ ${esc(e.message)}</div>`; }
 }
 
@@ -609,7 +644,8 @@ async function tabMusic() {
     const box = document.getElementById("dlres"); box.innerHTML = '<div class="spin">Finding the track…</div>';
     try {
       const d = await api("/api/v1/music/download", { q, format: "mp3", bitrate: 320 });
-      box.innerHTML = `<div class="item"><div class="grow"><b>${esc(d.title || q)}</b><small>MP3 · ${d.bitrate} kbps</small></div><a class="btn ghost" href="${esc(d.downloadUrl)}" target="_blank">Open link</a><a class="btn" href="${esc(d.downloadUrl)}" download>Download</a></div><audio controls style="width:100%;margin-top:10px" src="${esc(d.downloadUrl)}"></audio>`;
+      box.innerHTML = `<div class="item"><div class="grow"><b>${esc(d.title || q)}</b><small>MP3 · ${d.bitrate} kbps</small></div><a class="btn ghost" href="${esc(d.downloadUrl)}" target="_blank">Open link</a><button class="btn" data-dl data-url="${esc(d.downloadUrl)}" data-fn="${esc(safeName(d.title || q) + ".mp3")}">Download</button></div><audio controls style="width:100%;margin-top:10px" src="${esc(d.downloadUrl)}"></audio>`;
+      bindDownloads(box);
     } catch (e) { box.innerHTML = `<div class="err">⚠ ${esc(e.message)}</div>`; }
   };
 }
