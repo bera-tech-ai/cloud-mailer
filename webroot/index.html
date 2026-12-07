@@ -263,7 +263,10 @@
 </footer>
 
 <script>
-const API = "";
+// Same-origin proxy base: the site lives under /web/<slug>/ on BeraHost,
+// so absolute /api/v1/... paths would hit the platform origin (404).
+// Derive the site's own prefix from the URL; "" when served at root.
+const API = (location.pathname.match(/^\/web\/[^/]+/) || [""])[0];
 const view = document.getElementById("view");
 window.addEventListener("error", (e) => {
   if (view.querySelector(".spin") && !view.querySelector("img")) {
