@@ -502,7 +502,7 @@ async function downloadLinks(subjectId, detailPath, season, episode, title) {
   box.innerHTML = '<div class="spin">Getting download links…</div>';
   try {
     const d = await api("/api/v1/movies/download", { subjectId, detailPath, season, episode });
-    box.innerHTML = `<h2 style="margin-top:4px">Download</h2><div class="list">${(d.downloads || []).map((x) => `<div class="item"><div class="grow"><b>${esc(x.quality)}</b> · MP4<small>${x.size ? (x.size / 1048576).toFixed(0) + " MB · " : ""}direct file</small></div><button class="btn" data-dl data-url="${esc(x.url)}" data-fn="${esc(safeName(title) + "_" + x.quality + ".mp4")}">Download</button></div>`).join("")}</div>` +
+    box.innerHTML = `<h2 style="margin-top:4px">Download</h2><div class="list">${(d.downloads || []).map((x) => `<div class="item"><div class="grow"><b>${esc(x.quality)}</b> · MP4<small>${x.size ? (x.size / 1048576).toFixed(0) + " MB · " : ""}direct file</small></div><a class="btn" href="${esc(x.url)}" download="${esc(safeName(title) + "_" + x.quality + ".mp4")}">Download</a></div>`).join("")}</div>` +
       ((d.subtitles || []).length ? `<p class="muted" style="margin-top:8px">Subtitles: ${d.subtitles.map((sb) => `<a href="#" data-dl data-url="${esc(sb.url)}" data-fn="${esc(safeName(title) + "_" + (sb.language || sb.code || "subtitle") + ".srt")}">${esc(sb.language || sb.code)}</a>`).join(" · ")}</p>` : "");
     bindDownloads(box);
   } catch (e) { box.innerHTML = `<div class="err">⚠ ${esc(e.message)}</div>`; }
