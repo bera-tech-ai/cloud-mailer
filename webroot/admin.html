@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — Cinemax Save</title>
+<script>
+(function () {
+  var p = location.pathname;
+  if (/^\/web\/[^\/]+$/.test(p)) location.replace(p + "/" + location.search + location.hash);
+})();
+</script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #04141b; color: #e8f3f1; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background-image: radial-gradient(ellipse 90% 480px at 50% -80px, rgba(45,212,167,.16), transparent); background-attachment: fixed; min-height: 100vh; }
+  a { color: #2dd4a7; text-decoration: none; }
+  header { background: rgba(4,20,27,.94); border-bottom: 1px solid #0f2f3a; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
+  .logo { display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 800; color: #fff; }
+  .logo .mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #14b8a6, #22c55e); display: flex; align-items: center; justify-content: center; }
+  .tag { font-size: 11px; color: #8fa9b0; border: 1px solid #16424f; padding: 3px 9px; border-radius: 99px; }
+  main { max-width: 680px; margin: 0 auto; padding: 50px 18px 60px; }
+  h1 { font-size: 26px; color: #fff; margin-bottom: 8px; }
+  p.sub { color: #9fb8b1; font-size: 14.5px; line-height: 1.6; margin-bottom: 22px; }
+  .card { background: #0a2530; border: 1px solid #123e4b; border-radius: 16px; padding: 24px; }
+  label { display: block; color: #b8cfc9; font-size: 13px; margin: 12px 0 6px; }
+  input { width: 100%; background: #071e26; border: 1px solid #16424f; border-radius: 10px; color: #fff; padding: 12px 14px; font-size: 15px; outline: none; }
+  input:focus { border-color: #2dd4a7; }
+  .btn { background: linear-gradient(90deg, #14b8a6, #22c55e); color: #04141b; border: none; padding: 12px 22px; border-radius: 99px; font-weight: 800; cursor: pointer; font-size: 15px; margin-top: 18px; }
+  .btn.ghost { background: transparent; color: #e8f3f1; border: 1px solid #2a5a68; }
+  .err { background: #2a0d0e; border: 1px solid #5c1a1c; color: #ffb3b5; padding: 10px 14px; border-radius: 10px; font-size: 13.5px; margin-top: 14px; display: none; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 18px; }
+  .stat { background: #071e26; border: 1px solid #123e4b; border-radius: 12px; padding: 16px; }
+  .stat small { color: #8fa9b0; font-size: 12px; display: block; margin-bottom: 6px; }
+  .stat b { color: #fff; font-size: 22px; }
+  .stat b.teal { color: #2dd4a7; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .muted { color: #8fa9b0; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><span class="mark"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M8 5v14l11-7z" fill="#04141b"/></svg></span>Cinemax Save</div>
+  <span class="tag">ADMIN</span>
+  <a href="./" style="margin-left:auto;font-size:13px">← Back to site</a>
+</header>
+<main>
+  <div id="loginBox">
+    <h1>Admin login</h1>
+    <p class="sub">Only the site owner can log in here. Your admin account on the Cinemax API is checked live — no separate account exists on this site.</p>
+    <div class="card">
+      <label for="email">Email</label>
+      <input id="email" type="email" placeholder="you@example.com" autocomplete="username">
+      <label for="password">Password</label>
+      <input id="password" type="password" placeholder="Your admin password" autocomplete="current-password">
+      <button class="btn" id="loginBtn">Log in</button>
+      <div class="err" id="loginErr"></div>
+    </div>
+  </div>
+  <div id="dashBox" style="display:none">
+    <div class="row"><h1 id="welcome">Karibu</h1><button class="btn ghost" id="logoutBtn" style="margin-top:0">Log out</button></div>
+    <p class="sub">Owner account · unlimited access — no plan limits. The site serves every visitor through this key.</p>
+    <div class="card">
+      <div class="row"><span class="muted">Key plan</span><b style="color:#2dd4a7" id="planName">Owner</b></div>
+      <div class="row" style="margin-top:8px"><span class="muted">Requests used today (this key)</span><b id="usedToday">—</b></div>
+      <div class="stats">
+        <div class="stat"><small>Requests today (all keys)</small><b class="teal" id="reqToday">—</b></div>
+        <div class="stat"><small>Total requests served</small><b id="reqTotal">—</b></div>
+        <div class="stat"><small>Members</small><b id="members">—</b></div>
+        <div class="stat"><small>Revenue (KES)</small><b id="revenue">—</b></div>
+      </div>
+      <p class="muted" style="margin-top:16px">Key management (regenerate, plans, members) lives on the <a href="https://moviebox-pi-six.vercel.app/admin.html">Cinemax API admin dashboard</a>.</p>
+      <div class="err" id="dashErr"></div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+async function loadStats() {
+  const r = await fetch("api/admin/stats");
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) {
+    if (r.status === 401) { $("dashBox").style.display = "none"; $("loginBox").style.display = "block"; return; }
+    $("dashErr").style.display = "block"; $("dashErr").textContent = j.message || "Could not load stats.";
+    return;
+  }
+  $("loginBox").style.display = "none"; $("dashBox").style.display = "block";
+  $("welcome").textContent = "Karibu, " + (j.name || "Admin");
+  $("planName").textContent = j.planName || "Owner";
+  $("usedToday").textContent = j.usedToday == null ? "unlimited" : j.usedToday + (j.dailyLimit ? " / " + j.dailyLimit : "");
+  $("reqToday").textContent = j.requestsToday == null ? "—" : j.requestsToday;
+  $("reqTotal").textContent = j.requestsTotal == null ? "—" : j.requestsTotal;
+  $("members").textContent = j.members == null ? "—" : j.members;
+  $("revenue").textContent = j.revenueKes == null ? "—" : j.revenueKes.toLocaleString();
+}
+$("loginBtn").onclick = async () => {
+  const email = $("email").value.trim(), password = $("password").value;
+  const err = $("loginErr"); err.style.display = "none";
+  if (!email || !password) { err.style.display = "block"; err.textContent = "Email and password are required."; return; }
+  $("loginBtn").disabled = true; $("loginBtn").textContent = "Logging in…";
+  try {
+    const r = await fetch("api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) { err.style.display = "block"; err.textContent = j.message || "Login failed."; return; }
+    await loadStats();
+  } catch { err.style.display = "block"; err.textContent = "Could not reach the server. Please try again."; }
+  finally { $("loginBtn").disabled = false; $("loginBtn").textContent = "Log in"; }
+};
+$("password").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
+$("logoutBtn").onclick = async () => { await fetch("api/admin/logout", { method: "POST" }); location.reload(); };
+loadStats();
+</script>
+</body>
+</html>

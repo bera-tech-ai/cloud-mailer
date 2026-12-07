@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cinemax Save — Free Online Video Downloader</title>
+<script>
+// BeraHost hands out the site URL without a trailing slash; from
+// …/web/<slug> every relative link resolves one level up, so normalise.
+(function () {
+  var p = location.pathname;
+  if (/^\/web\/[^\/]+$/.test(p)) location.replace(p + "/" + location.search + location.hash);
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #04141b; color: #e8f3f1; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background-image: radial-gradient(ellipse 90% 480px at 50% -80px, rgba(45,212,167,.16), transparent), radial-gradient(ellipse 60% 400px at 85% 0, rgba(20,184,166,.10), transparent); background-attachment: fixed; }
+  a { color: #2dd4a7; text-decoration: none; }
+  /* ---------- top bar ---------- */
+  header { position: sticky; top: 0; z-index: 50; background: rgba(4,20,27,.94); backdrop-filter: blur(10px); border-bottom: 1px solid #0f2f3a; padding: 12px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .logo { display: flex; align-items: center; gap: 9px; font-size: 21px; font-weight: 800; letter-spacing: .3px; color: #fff; cursor: pointer; }
+  .logo .mark { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, #14b8a6, #22c55e); display: flex; align-items: center; justify-content: center; }
+  .logo .mark svg { width: 16px; height: 16px; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  nav button { background: transparent; color: #b8cfc9; border: 1px solid #16424f; padding: 7px 13px; border-radius: 99px; cursor: pointer; font-size: 13px; }
+  nav button:hover { border-color: #2dd4a7; color: #fff; }
+  nav button.on { background: #2dd4a7; border-color: #2dd4a7; color: #04141b; font-weight: 700; }
+  .headright { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .pillbtn { display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; padding: 8px 15px; font-size: 13px; font-weight: 700; cursor: pointer; border: 1px solid; background: transparent; }
+  .pillbtn.teal { color: #2dd4a7; border-color: #2dd4a7; }
+  .pillbtn.amber { color: #fbbf24; border-color: #f59e0b; }
+  .pillbtn:hover { filter: brightness(1.2); }
+  /* ---------- hero ---------- */
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 18px; }
+  .hero { text-align: center; padding: 58px 18px 10px; }
+  .hero h1 { font-size: clamp(34px, 6vw, 56px); font-weight: 800; color: #fff; letter-spacing: -.5px; }
+  .hero p.sub { color: #9fb8b1; font-size: 16.5px; line-height: 1.55; max-width: 640px; margin: 14px auto 0; }
+  .bigsearch { max-width: 820px; margin: 30px auto 0; display: flex; background: #0a2530; border: 1px solid #16424f; border-radius: 99px; padding: 7px 7px 7px 20px; align-items: center; gap: 10px; box-shadow: 0 0 0 4px rgba(45,212,167,.05); }
+  .bigsearch:focus-within { border-color: #2dd4a7; box-shadow: 0 0 0 4px rgba(45,212,167,.12); }
+  .bigsearch .mag { color: #6b8a82; font-size: 18px; }
+  .bigsearch input { flex: 1; background: transparent; border: none; outline: none; color: #fff; font-size: 16px; min-width: 0; }
+  .bigsearch input::placeholder { color: #6b8a82; }
+  .bigsearch button { background: linear-gradient(90deg, #14b8a6, #22c55e); color: #04141b; border: none; border-radius: 99px; padding: 13px 30px; font-size: 15px; font-weight: 800; cursor: pointer; }
+  .steps { display: flex; justify-content: center; gap: 44px; margin: 26px 0 6px; flex-wrap: wrap; }
+  .steps span { color: #9fb8b1; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .steps b { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #2dd4a7; color: #2dd4a7; font-size: 12px; align-items: center; justify-content: center; }
+  .trend { max-width: 640px; margin: 26px auto 0; text-align: center; }
+  .trend h3 { color: #7d9890; font-size: 13px; font-weight: 600; letter-spacing: .4px; margin-bottom: 10px; }
+  .trend .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 30px; text-align: left; }
+  .trend button { background: none; border: none; color: #d7e8e3; font-size: 14.5px; padding: 4px 0; cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .trend button:hover { color: #2dd4a7; }
+  .trend button i { font-style: normal; font-weight: 800; margin-right: 8px; }
+  .trend button:nth-child(1) i { color: #ef4444; } .trend button:nth-child(2) i { color: #f59e0b; } .trend button:nth-child(3) i { color: #f59e0b; } .trend button:nth-child(4) i { color: #8fa9b0; }
+  /* ---------- sections ---------- */
+  section { padding: 56px 0 8px; }
+  .kicker { display: inline-block; color: #2dd4a7; border: 1px solid #16424f; background: rgba(45,212,167,.07); border-radius: 99px; padding: 5px 13px; font-size: 11.5px; font-weight: 700; letter-spacing: 1.2px; }
+  section h2.big { font-size: clamp(26px, 4vw, 36px); font-weight: 800; color: #fff; margin: 14px 0 10px; line-height: 1.2; }
+  section h2.big em { font-style: normal; color: #2dd4a7; }
+  section p.lead { color: #9fb8b1; font-size: 15.5px; line-height: 1.6; max-width: 640px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .badges span { border: 1px solid #16424f; background: #0a2530; border-radius: 99px; padding: 5px 12px; font-size: 12px; color: #b8cfc9; }
+  .badges span i { font-style: normal; color: #2dd4a7; margin-right: 5px; }
+  .catgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 22px; }
+  .catcard { background: #0a2530; border: 1px solid #123e4b; border-radius: 14px; padding: 20px 14px; text-align: center; cursor: pointer; }
+  .catcard:hover { border-color: #2dd4a7; transform: translateY(-2px); }
+  .catcard .ic { width: 46px; height: 46px; margin: 0 auto 10px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #04141b; }
+  .catcard b { color: #fff; font-size: 14.5px; display: block; }
+  .catcard small { color: #8fa9b0; font-size: 12px; }
+  /* ---------- feature cards ---------- */
+  .feat { background: linear-gradient(180deg, #0a2b36, #082029); border: 1px solid #134a5a; border-radius: 22px; padding: 34px 30px; display: flex; gap: 28px; align-items: center; flex-wrap: wrap; margin-top: 26px; }
+  .feat .txt { flex: 1; min-width: 260px; }
+  .feat h3 { font-size: 26px; font-weight: 800; color: #fff; margin: 12px 0 10px; line-height: 1.25; }
+  .feat h3 em { font-style: normal; color: #2dd4a7; }
+  .feat p { color: #9fb8b1; font-size: 15px; line-height: 1.6; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+  .chips span { border: 1px solid #16424f; background: rgba(45,212,167,.06); color: #a9d8cc; border-radius: 99px; padding: 5px 12px; font-size: 12.5px; }
+  .cta { display: inline-block; background: linear-gradient(90deg, #14b8a6, #22c55e); color: #04141b; border: none; border-radius: 99px; padding: 12px 24px; font-size: 14.5px; font-weight: 800; cursor: pointer; }
+  .cta.ghost { background: transparent; color: #e8f3f1; border: 1px solid #2a5a68; }
+  .feat .note { color: #7d9890; font-size: 13px; margin-left: 12px; }
+  .phone { width: 170px; height: 300px; border-radius: 22px; background: #0a2530; border: 1px solid #1c5566; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center; }
+  .phone .mark { width: 52px; height: 52px; border-radius: 14px; background: linear-gradient(135deg, #14b8a6, #22c55e); display: flex; align-items: center; justify-content: center; }
+  .phone b { color: #fff; font-size: 15px; } .phone small { color: #8fa9b0; font-size: 12px; line-height: 1.5; }
+  /* ---------- explainer / faq ---------- */
+  .expl h3 { font-size: 23px; font-weight: 800; color: #fff; margin: 0 0 12px; }
+  .expl p { color: #9fb8b1; font-size: 15px; line-height: 1.7; margin-bottom: 12px; max-width: 760px; }
+  .qpills { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .qpills span { border: 1px solid #16424f; border-radius: 99px; padding: 8px 16px; font-size: 13.5px; color: #b8cfc9; background: #0a2530; }
+  .qpills span.on { border-color: #2dd4a7; color: #2dd4a7; font-weight: 700; }
+  .qpills b { color: #fff; margin-right: 6px; }
+  .faq { border-top: 1px solid #123e4b; margin-top: 8px; }
+  .faq .q { padding: 17px 4px; border-bottom: 1px solid #123e4b; cursor: pointer; display: flex; justify-content: space-between; gap: 14px; color: #fff; font-size: 15.5px; font-weight: 600; }
+  .faq .q span.chev { color: #7d9890; font-weight: 400; }
+  .faq .a { display: none; color: #9fb8b1; font-size: 14.5px; line-height: 1.65; padding: 0 4px 17px; max-width: 760px; }
+  .faq .q.open + .a { display: block; } .faq .q.open .chev { transform: rotate(180deg); display: inline-block; }
+  /* ---------- footer ---------- */
+  footer { border-top: 1px solid #0f2f3a; margin-top: 60px; padding: 40px 0 26px; color: #8fa9b0; font-size: 13.5px; line-height: 1.7; }
+  .footgrid { display: grid; grid-template-columns: 1.2fr 1fr 1.2fr; gap: 30px; }
+  footer h4 { color: #fff; font-size: 14px; margin-bottom: 10px; }
+  footer .logo { font-size: 18px; margin-bottom: 10px; }
+  .footbot { border-top: 1px solid #0f2f3a; margin-top: 30px; padding-top: 18px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: #6b8a82; }
+  /* ---------- app content (ported from the test app, teal skin) ---------- */
+  main { max-width: 1120px; margin: 0 auto; padding: 26px 18px 10px; }
+  main h2 { font-size: 19px; margin: 22px 0 12px; color: #fff; }
+  main h2:first-child { margin-top: 4px; }
+  .row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: thin; }
+  .card { flex: 0 0 auto; width: 138px; cursor: pointer; }
+  .card img { width: 138px; height: 196px; object-fit: cover; border-radius: 10px; background: #0a2530; display: block; }
+  .card .t { font-size: 12.5px; margin-top: 6px; line-height: 1.3; max-height: 2.6em; overflow: hidden; color: #e8f3f1; }
+  .card .m { font-size: 11px; color: #8fa9b0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 14px; }
+  .grid .card { width: auto; } .grid .card img { width: 100%; }
+  .searchbar { display: flex; gap: 8px; margin: 6px 0 16px; }
+  .searchbar input { flex: 1; background: #0a2530; border: 1px solid #16424f; border-radius: 10px; color: #eee; padding: 11px 14px; font-size: 15px; }
+  .btn { background: linear-gradient(90deg, #14b8a6, #22c55e); color: #04141b; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 14px; }
+  .btn.ghost { background: #0a2530; border: 1px solid #16424f; color: #e8f3f1; }
+  .btn:disabled { opacity: .5; cursor: wait; }
+  .hero2 { position: relative; border-radius: 14px; overflow: hidden; margin-bottom: 8px; background: #0a2530; }
+  .hero2 img { width: 100%; height: 320px; object-fit: cover; display: block; }
+  .hero2 .ov { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px; background: linear-gradient(transparent, rgba(0,0,0,.88)); }
+  .hero2 .ov h1 { font-size: 30px; text-shadow: 0 2px 10px #000; color: #fff; }
+  .hero2 .ov p { color: #ccc; font-size: 13px; margin: 6px 0 10px; text-shadow: 0 1px 6px #000; }
+  .detail { display: flex; gap: 20px; flex-wrap: wrap; }
+  .detail img.poster { width: 200px; height: 290px; object-fit: cover; border-radius: 12px; background: #0a2530; }
+  .detail .info { flex: 1; min-width: 260px; }
+  .detail .info h1 { color: #fff; }
+  .detail .info p { color: #c9d8d3; font-size: 14px; line-height: 1.55; margin: 8px 0; }
+  .pill { display: inline-block; background: #0a2530; border: 1px solid #16424f; border-radius: 99px; padding: 3px 10px; font-size: 12px; margin: 2px 4px 2px 0; color: #d7e8e3; }
+  .pill.click { cursor: pointer; } .pill.click:hover { border-color: #2dd4a7; }
+  video { width: 100%; max-height: 65vh; background: #000; border-radius: 12px; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .item { background: #0a2530; border: 1px solid #123e4b; border-radius: 10px; padding: 11px 14px; display: flex; gap: 12px; align-items: center; cursor: pointer; }
+  .item:hover { border-color: #2dd4a7; }
+  .item .grow { flex: 1; } .item small { color: #8fa9b0; display: block; margin-top: 2px; }
+  .badge { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #2dd4a7; color: #04141b; }
+  .badge.red { background: #ef4444; color: #fff; } .badge.grey { background: #1c3a44; color: #9fb8b1; }
+  pre { background: #071e26; border: 1px solid #123e4b; border-radius: 10px; padding: 12px; font-size: 11.5px; overflow: auto; max-height: 420px; white-space: pre-wrap; word-break: break-word; color: #c9d8d3; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 7px 9px; border-bottom: 1px solid #123e4b; text-align: left; }
+  th { color: #8fa9b0; font-weight: 600; }
+  .muted { color: #8fa9b0; font-size: 13px; }
+  .err { background: #2a0d0e; border: 1px solid #5c1a1c; color: #ffb3b5; padding: 10px 14px; border-radius: 10px; font-size: 13.5px; }
+  .ok { color: #2dd4a7; } .spin { color: #8fa9b0; font-size: 14px; padding: 18px 0; }
+  .epgrid { display: flex; flex-wrap: wrap; gap: 7px; margin: 8px 0; }
+  .epgrid button { background: #0a2530; border: 1px solid #16424f; color: #e8f3f1; border-radius: 8px; padding: 7px 12px; cursor: pointer; font-size: 13px; }
+  .epgrid button:hover { border-color: #2dd4a7; }
+  .testrow { display: flex; gap: 10px; align-items: flex-start; background: #071e26; border: 1px solid #123e4b; border-radius: 10px; padding: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .testrow .meta { flex: 1; min-width: 280px; }
+  .testrow code { color: #7dd3c0; font-size: 12.5px; word-break: break-all; }
+  .testrow .st { font-size: 12px; font-weight: 700; }
+  .reader { background: #071e26; border: 1px solid #123e4b; border-radius: 12px; padding: 22px; line-height: 1.75; font-size: 15.5px; color: #e6f0ec; white-space: pre-wrap; }
+  @media (max-width: 700px) { .footgrid { grid-template-columns: 1fr; } .feat { padding: 24px 18px; } .phone { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" onclick="goHome()"><span class="mark"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="#04141b"/></svg></span>Cinemax Save</div>
+  <nav id="tabs">
+    <button data-tab="movies" class="on">Movies</button>
+    <button data-tab="sports">Sports</button>
+    <button data-tab="live">Live TV</button>
+    <button data-tab="music">Music</button>
+    <button data-tab="novels">Novels</button>
+    <button data-tab="news">News</button>
+    <button data-tab="shorts">Shorts</button>
+    <button data-tab="test">API Test · 33</button>
+  </nav>
+  <div class="headright">
+    <a class="pillbtn teal" href="https://github.com/bera-tech-ai/cinemax-trial/releases/download/ui-v13/app-release.apk">↓ Download App</a>
+    <a class="pillbtn amber" href="admin.html">★ Admin</a>
+  </div>
+</header>
+
+<div class="hero">
+  <h1>Free Online Video Downloader</h1>
+  <p class="sub">Search movies, TV shows, sports and music by title, then download MP4 videos with subtitle options. Free — no account, no key, no sign-up.</p>
+  <div class="bigsearch">
+    <span class="mag">⌕</span>
+    <input id="heroQ" placeholder="Search video, movie, TV show, or anime title..." autocomplete="off">
+    <button id="heroGo">Search</button>
+  </div>
+  <div class="steps"><span><b>1</b> Search</span><span><b>2</b> Pick quality</span><span><b>3</b> Download</span></div>
+  <div class="trend"><h3>Trending Searches</h3><div class="cols" id="trendList"><button><i>1</i>Loading…</button></div></div>
+</div>
+
+<div class="wrap">
+  <section>
+    <span class="kicker">● CATEGORIES</span>
+    <h2 class="big">Download Movies, Sports, Music &amp; <em>More</em></h2>
+    <p class="lead">Everything on this site comes from the Cinemax API — one catalogue for movies and series, live sports, live TV, music, novels, news and shorts.</p>
+    <div class="badges"><span><i>●</i>33 Endpoints</span><span><i>●</i>MP4 / MP3</span><span><i>●</i>Free</span></div>
+    <div class="catgrid" id="catGrid"></div>
+  </section>
+
+  <main id="view"><div class="spin">Loading from the API…</div></main>
+
+  <section>
+    <div class="feat">
+      <div class="phone"><span class="mark"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M8 5v14l11-7z" fill="#04141b"/></svg></span><b>Cinemax</b><small>Movies, series, live sports &amp; downloads — on Android.</small></div>
+      <div class="txt">
+        <span class="kicker">● TAKE CINEMAX SAVE</span>
+        <h3>Get Cinemax <em>on your phone</em></h3>
+        <p>Movies and series, live sports with server switching, and downloads that pause and resume — free on Android.</p>
+        <div class="chips"><span>● Movies &amp; Series</span><span>● Live Sports</span><span>● Downloads</span></div>
+        <a class="cta" href="https://github.com/bera-tech-ai/cinemax-trial/releases/download/ui-v13/app-release.apk">↓ Get the Android App</a><span class="note">Free APK · no account required to start</span>
+      </div>
+    </div>
+    <div class="feat">
+      <div class="txt">
+        <span class="kicker">● CINEMAX API</span>
+        <h3>Powered by the <em>Cinemax API</em></h3>
+        <p>This site runs on the Cinemax API — 33 endpoints for movies, sports, live TV, music, novels, news and shorts, all behind one key. Developers can build their own apps on it.</p>
+        <div class="chips"><span>● 33 endpoints</span><span>● One key</span><span>● Pay with M-Pesa</span></div>
+        <a class="cta ghost" href="https://moviebox-pi-six.vercel.app">Visit the API →</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="expl">
+    <h3>A Video Downloader Built Around Search</h3>
+    <p>Cinemax Save is designed for people who know the title they want but do not have a direct file link ready to paste. Search for a movie, TV show, or anime title, open the matching result, and choose from the available download options in just a few clicks.</p>
+    <p>This title-first workflow is different from traditional URL-only tools and better matches how people actually look for entertainment. Live sports and live TV play right in your browser, and music downloads as MP3 or MP4.</p>
+    <h3 style="margin-top:34px">HD MP4 Downloads with Subtitle Options</h3>
+    <p>Supported results include video qualities and subtitle files, helping you compare versions before downloading. Movies and series download as MP4 with English subtitles where the provider offers them.</p>
+    <div class="qpills"><span><b>360P</b>Compact 360P</span><span class="on"><b>480P</b>Balanced 480P</span><span><b>SUB</b>English subtitles</span></div>
+  </section>
+
+  <section>
+    <h2 class="big" style="font-size:30px">Frequently Asked Questions</h2>
+    <div class="faq" id="faq">
+      <div class="q">How does Cinemax Save work?<span class="chev">⌄</span></div><div class="a">Search a title, open it, pick a quality and tap Download. The file saves to your device like any normal download. Free — no account and no key needed.</div>
+      <div class="q">Can I download videos with subtitles?<span class="chev">⌄</span></div><div class="a">Yes. Where the provider offers subtitle files, they appear next to the download links on the title's page.</div>
+      <div class="q">What video qualities are available?<span class="chev">⌄</span></div><div class="a">Movies and series download as MP4 in 360P and 480P. Music downloads as MP3 (128 or 320 kbps) or MP4 (360 or 720).</div>
+      <div class="q">Do I need an account?<span class="chev">⌄</span></div><div class="a">No. Cinemax Save is free with no sign-up. (The Admin link is only for the site owner.)</div>
+      <div class="q">What kind of content can I search for right now?<span class="chev">⌄</span></div><div class="a">Movies, series and anime, live sports matches and channels, live TV, music, novels, news and short dramas.</div>
+      <div class="q">Where are downloaded files saved?<span class="chev">⌄</span></div><div class="a">To your device's normal download folder, exactly like any file you download from the internet.</div>
+      <div class="q">Is Cinemax Save free to use?<span class="chev">⌄</span></div><div class="a">Yes — completely free.</div>
+      <div class="q">Why can't I watch a movie on the site itself?<span class="chev">⌄</span></div><div class="a">Movie files are handed to you as direct download links. The provider's file host refuses playback inside a browser, so downloads go to your device and play there. Live sports and live TV do play in the browser.</div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div class="footgrid">
+      <div>
+        <div class="logo"><span class="mark"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M8 5v14l11-7z" fill="#04141b"/></svg></span>Cinemax Save</div>
+        <p>Free online video downloader. Search · HD MP4 · Download.</p>
+      </div>
+      <div>
+        <h4>How it works</h4>
+        <p>1. Search<br>2. Pick quality<br>3. Download</p>
+      </div>
+      <div>
+        <h4>Disclaimer</h4>
+        <p>This site does not store any files on its server. All contents are provided by third parties.</p>
+        <h4 style="margin-top:14px">Contact</h4>
+        <p>Bera Tech · <a href="https://wa.me/254116763755">WhatsApp +254 116 763 755</a><br><a href="https://github.com/bera-tech-ai">github.com/bera-tech-ai</a></p>
+      </div>
+    </div>
+    <div class="footbot"><span>© 2026 Cinemax Save. All rights reserved.</span><span>Download App &nbsp;·&nbsp; <a href="https://moviebox-pi-six.vercel.app">Cinemax API</a> &nbsp;·&nbsp; <a href="admin.html">Admin</a></span></div>
+  </div>
+</footer>
+
+<script>
+const API = "";
+const view = document.getElementById("view");
+window.addEventListener("error", (e) => {
+  if (view.querySelector(".spin") && !view.querySelector("img")) {
+    view.innerHTML = '<div class="err">⚠ Page error: ' + (e.message || "script failed") + ' — please reload.</div>';
+  }
+});
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function api(path, params = {}) {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== "" && v != null) qs.set(k, v);
+  const url = API + path + (qs.toString() ? "?" + qs : "");
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 45000);
+  let r;
+  try { r = await fetch(url, { signal: ctl.signal }); }
+  catch (e) { throw new Error(e.name === "AbortError" ? "The API took too long to answer — check your connection and reload." : "Could not reach the API — check your connection and reload."); }
+  finally { clearTimeout(timer); }
+  const j = await r.json().catch(() => ({}));
+  if (!j.success) throw new Error(j.message || ("HTTP " + r.status));
+  return j.data;
+}
+const loading = () => { view.innerHTML = '<div class="spin">Loading from the API…</div>'; };
+const showErr = (e) => { view.innerHTML = `<div class="err">⚠ ${esc(e.message || e)}</div>`; };
+const ctx = { staffId: "", link: "", leagueId: "", matchId: "", novelId: "", fileUrl: "", shortId: "" };
+
+const itemId = (it) => it.id || it.subjectId || it.subject_id || "";
+const itemTitle = (it) => it.title || it.name || it.subjectName || "Untitled";
+const itemCover = (it) => it.cover || it.poster || it.image || it.coverUrl || it.thumbnail || it.backdrop || "";
+const itemMeta = (it) => [it.year || it.releaseYear, it.rating ? "★ " + it.rating : "", it.duration || it.durationText || ""].filter(Boolean).join(" · ");
+function findArrays(data, out = []) {
+  if (Array.isArray(data)) { if (data.length && typeof data[0] === "object") out.push(data); return out; }
+  if (data && typeof data === "object") for (const v of Object.values(data)) findArrays(v, out);
+  return out;
+}
+function posterCard(it, onclick) {
+  return `<div class="card" onclick="${onclick}"><img loading="lazy" src="${esc(itemCover(it))}" alt=""><div class="t">${esc(itemTitle(it))}</div><div class="m">${esc(itemMeta(it))}</div></div>`;
+}
+const viaProxy = (url) => /(hakunaymatata|aoneroom)\.com/i.test(url) ? "proxy?url=" + encodeURIComponent(url) : url;
+function playIn(el, url) {
+  const v = document.getElementById(el);
+  if (!v) return;
+  url = viaProxy(url);
+  if (window._hls) { window._hls.destroy(); window._hls = null; }
+  if (url.includes(".m3u8") && window.Hls && Hls.isSupported()) {
+    const h = new Hls(); h.loadSource(url); h.attachMedia(v); window._hls = h;
+  } else { v.src = url; }
+  v.play().catch(() => {});
+}
+
+// ---------- hero search + trending + categories ----------
+async function heroSearch(q) {
+  q = (q || "").trim(); if (!q) return;
+  setTab("movies");
+  loading();
+  try {
+    const res = await api("/api/v1/movies/search", { q, perPage: 30 });
+    const arr = findArrays(res)[0] || [];
+    view.innerHTML = `<h2>Results for “${esc(q)}” (${arr.length})</h2>` + (arr.length ? `<div class="grid">${arr.map((it) => posterCard(it, `openTitle('${itemId(it)}')`)).join("")}</div>` : '<p class="muted">No results.</p>');
+  } catch (e) { showErr(e); }
+  document.querySelector("main").scrollIntoView({ behavior: "smooth" });
+}
+document.getElementById("heroGo").onclick = () => heroSearch(document.getElementById("heroQ").value);
+document.getElementById("heroQ").addEventListener("keydown", (e) => { if (e.key === "Enter") heroSearch(e.target.value); });
+
+const CATS = [
+  ["movies", "Movies", "Movies & series", "#14b8a6"], ["sports", "Sports", "Live matches", "#22c55e"],
+  ["live", "Live TV", "11 channels", "#0ea5e9"], ["music", "Music", "MP3 & MP4", "#a78bfa"],
+  ["novels", "Novels", "Read chapters", "#f59e0b"], ["news", "News", "Latest stories", "#ef4444"],
+  ["shorts", "Shorts", "Short dramas", "#ec4899"],
+];
+document.getElementById("catGrid").innerHTML = CATS.map(([tab, name, sub, color]) =>
+  `<div class="catcard" data-tab="${tab}"><div class="ic" style="background:${color}">${name.slice(0, 2).toUpperCase()}</div><b>${name}</b><small>${sub}</small></div>`).join("");
+document.getElementById("catGrid").addEventListener("click", (e) => {
+  const c = e.target.closest(".catcard"); if (!c) return;
+  setTab(c.dataset.tab);
+  document.querySelector("main").scrollIntoView({ behavior: "smooth" });
+});
+async function fillTrending() {
+  try {
+    const t = await api("/api/v1/movies/trending", { perPage: 8 });
+    const arr = findArrays(t)[0] || [];
+    if (!arr.length) { document.getElementById("trendList").innerHTML = ""; return; }
+    document.getElementById("trendList").innerHTML = arr.slice(0, 4).map((it, i) =>
+      `<button onclick="heroSearch('${esc(itemTitle(it)).replace(/'/g, "")}')"><i>${i + 1}</i>${esc(itemTitle(it))}</button>`).join("");
+  } catch { document.getElementById("trendList").innerHTML = ""; }
+}
+document.getElementById("faq").addEventListener("click", (e) => {
+  const q = e.target.closest(".q"); if (!q) return;
+  const wasOpen = q.classList.contains("open");
+  document.querySelectorAll("#faq .q").forEach((x) => x.classList.remove("open"));
+  if (!wasOpen) q.classList.add("open");
+});
+
+// ---------- tabs ----------
+let currentTab = "movies";
+function setTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab));
+  ({ movies: tabMovies, sports: tabSports, live: tabLive, music: tabMusic, novels: tabNovels, news: tabNews, shorts: tabShorts, test: tabTest })[tab]();
+}
+document.getElementById("tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  setTab(b.dataset.tab);
+});
+function goHome() { window.scrollTo({ top: 0, behavior: "smooth" }); setTab("movies"); }
+
+// ---------- MOVIES ----------
+async function tabMovies() {
+  loading();
+  try {
+    const [home, trending] = await Promise.all([api("/api/v1/movies/home"), api("/api/v1/movies/trending", { perPage: 20 })]);
+    let html = `<div class="searchbar"><input id="mq" placeholder="Search movies & series…"><button class="btn" id="mgo">Search</button></div><div id="mres">`;
+    const heroArr = findArrays(home)[0] || [];
+    const hero = heroArr[0];
+    if (hero) html += `<div class="hero2"><img src="${esc(hero.backdrop || itemCover(hero))}"><div class="ov"><h1>${esc(itemTitle(hero))}</h1><p>${esc(hero.description || hero.intro || "")}</p><button class="btn" onclick="openTitle('${itemId(hero)}')">Open</button></div></div>`;
+    const trendArr = findArrays(trending)[0] || [];
+    if (trendArr.length) html += `<h2>Trending</h2><div class="row">${trendArr.map((it) => posterCard(it, `openTitle('${itemId(it)}')`)).join("")}</div>`;
+    for (const sec of home.sections || []) {
+      const items = sec.items || sec.subjects || [];
+      if (!items.length) continue;
+      html += `<h2>${esc(sec.title || "More")} ${sec.comingSoon ? '<span class="badge grey">COMING SOON</span>' : ""}</h2><div class="row">${items.slice(0, 20).map((it) => posterCard(it, `openTitle('${itemId(it)}')`)).join("")}</div>`;
+    }
+    html += `</div>`;
+    view.innerHTML = html;
+    const go = async () => {
+      const q = document.getElementById("mq").value.trim(); if (!q) return;
+      const box = document.getElementById("mres"); box.innerHTML = '<div class="spin">Searching…</div>';
+      try {
+        const res = await api("/api/v1/movies/search", { q, perPage: 30 });
+        const arr = findArrays(res)[0] || [];
+        box.innerHTML = `<h2>Results for “${esc(q)}” (${arr.length})</h2>` + (arr.length ? `<div class="grid">${arr.map((it) => posterCard(it, `openTitle('${itemId(it)}')`)).join("")}</div>` : '<p class="muted">No results.</p>');
+      } catch (e) { box.innerHTML = `<div class="err">⚠ ${esc(e.message)}</div>`; }
+    };
+    document.getElementById("mgo").onclick = go;
+    document.getElementById("mq").addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  } catch (e) { showErr(e); }
+}
+
+async function openTitle(subjectId) {
+  loading();
+  try {
+    const d = await api("/api/v1/movies/detail", { subjectId });
+    const s = d.subject || d;
+    const seasons = d.seasons || s.seasons || [];
+    const cast = d.cast || s.cast || d.stars || [];
+    if (cast.length && cast[0].staffId) ctx.staffId = cast[0].staffId;
+    let html = `<button class="btn ghost" onclick="tabMovies()">← Back</button>
+    <div class="detail" style="margin-top:14px"><img class="poster" src="${esc(itemCover(s))}">
+    <div class="info"><h1>${esc(itemTitle(s))}</h1>
+    <div>${[s.year || s.releaseYear, s.rating ? "★ " + s.rating : "", s.duration].filter(Boolean).map((x) => `<span class="pill">${esc(x)}</span>`).join("")}</div>
+    <p>${esc(s.description || s.intro || "")}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="watchBtn">▶ Watch</button>
+      <button class="btn ghost" id="dlBtn">⬇ Download links</button>
+    </div>
+    <div id="epBox"></div><div id="playBox" style="margin-top:14px"></div></div></div>`;
+    if (cast.length) html += `<h2>Cast</h2><div class="row">${cast.slice(0, 20).map((c) => `<div class="card" onclick="openActor('${esc(c.staffId || "")}','${esc((c.name || "").replace(/'/g, ""))}')"><img loading="lazy" src="${esc(c.avatarUrl || c.avatar || "")}"><div class="t">${esc(c.name || "")}</div><div class="m">${esc(c.character || "")}</div></div>`).join("")}</div>`;
+    view.innerHTML = html;
+    const epBox = document.getElementById("epBox");
+    const epsOf = (sn) => {
+      if (sn.episodes && sn.episodes.length) return sn.episodes.map((ep) => ({ n: ep.episode ?? ep.ep ?? 0, t: ep.title || ep.name || "" }));
+      const max = sn.maxEpisode || sn.episodeCount || 0;
+      return Array.from({ length: max }, (_, i) => ({ n: i + 1, t: "" }));
+    };
+    const renderEps = (sn) => {
+      const season = sn.season ?? 0;
+      epBox.innerHTML = (seasons.length > 1 ? `<div style="margin-top:12px">${seasons.map((x, i) => `<span class="pill click" data-sn="${i}">Season ${x.season ?? i}</span>`).join("")}</div>` : "") +
+        `<div class="epgrid">${epsOf(sn).map((ep) => `<button data-se="${season}" data-ep="${ep.n}">E${ep.n}${ep.t ? " · " + esc(ep.t) : ""}</button>`).join("")}</div>`;
+      epBox.querySelectorAll("[data-sn]").forEach((b) => b.onclick = () => renderEps(seasons[+b.dataset.sn]));
+      epBox.querySelectorAll("[data-ep]").forEach((b) => b.onclick = () => watch(subjectId, s.detailPath || "", +b.dataset.se, +b.dataset.ep));
+    };
+    if (seasons.length) renderEps(seasons[0]);
+    const firstEp = seasons.length ? { se: seasons[0].season ?? 1, ep: (epsOf(seasons[0])[0] || { n: 1 }).n } : { se: 0, ep: 0 };
+    document.getElementById("watchBtn").onclick = () => watch(subjectId, s.detailPath || "", firstEp.se, firstEp.ep);
+    document.getElementById("dlBtn").onclick = () => downloadLinks(subjectId, s.detailPath || "", 0, 0);
+  } catch (e) { showErr(e); }
+}
+
+async function watch(subjectId, detailPath, season, episode) {
+  const box = document.getElementById("playBox");
+  box.innerHTML = '<div class="spin">Getting streams…</div>';
+  try {
+    const pb = await api("/api/v1/movies/playback", { subjectId, detailPath, season, episode });
+    const streams = pb.streams || [];
+    if (!streams.length) { box.innerHTML = '<div class="err">No streams returned.</div>'; return; }
+    box.innerHTML = `<video id="player" controls playsinline></video><div style="margin-top:8px">${streams.map((st, i) => `<span class="pill click" data-u="${esc(st.url)}">${esc(st.label || st.quality || "Stream " + (i + 1))}</span>`).join("")}</div><p class="muted" style="margin-top:8px">Movie files play best after downloading — the provider's file host refuses browser playback. Use “Download links” below.</p>`;
+    playIn("player", streams[0].url);
+    box.querySelectorAll("[data-u]").forEach((p) => p.onclick = () => playIn("player", p.dataset.u));
+  } catch (e) { box.innerHTML = `<div class="err">⚠ ${esc(e.message)}</div>`; }
+}
+
+async function downloadLinks(subjectId, detailPath, season, episode) {
+  const box = document.getElementById("playBox");
+  box.innerHTML = '<div class="spin">Getting download links…</div>';
+  try {
+    const d = await api("/api/v1/movies/download", { subjectId, detailPath, season, episode });
+    box.innerHTML = `<h2 style="margin-top:4px">Download</h2><div class="list">${(d.downloads || []).map((x) => `<div class="item"><div class="grow"><b>${esc(x.quality)}</b> · MP4<small>${x.size ? (x.size / 1048576).toFixed(0) + " MB · " : ""}direct file</small></div><a class="btn" href="${esc(x.url)}" download>Download</a></div>`).join("")}</div>` +
+      ((d.subtitles || []).length ? `<p class="muted" style="margin-top:8px">Subtitles: ${d.subtitles.map((sb) => `<a href="${esc(sb.url)}" target="_blank">${esc(sb.language || sb.code)}</a>`).join(" · ")}</p>` : "");
+  } catch (e) { box.innerHTML = `<div class="err">⚠ ${esc(e.message)}</div>`; }
+}
+
+async function openActor(staffId, name) {
+  loading();
+  try {
+    const a = await api("/api/v1/movies/actor", { staffId, name });
+    const person = a.actor || a.person || a;
+    const titles = findArrays(a).find((x) => x.length && itemTitle(x[0])) || [];
+    view.innerHTML = `<button class="btn ghost" onclick="tabMovies()">← Back</button>
+    <div class="detail" style="margin-top:14px"><img class="poster" src="${esc(person.avatarUrl || person.avatar || "")}">
+    <div class="info"><h1>${esc(person.name || name)}</h1><p>${esc(person.biography || person.bio || person.description || "")}</p>
+    <div>${[person.born, person.birthplace].filter(Boolean).map((x) => `<span class="pill">${esc(x)}</span>`).join("")}</div></div></div>
+    ${titles.length ? `<h2>Filmography (${titles.length})</h2><div class="grid">${titles.map((it) => posterCard(it, `openTitle('${itemId(it)}')`)).join("")}</div>` : ""}`;
+  } catch (e) { showErr(e); }
+}
+
+// ---------- SPORTS ----------
+function flattenMatches(data) {
+  const out = [];
+  const walk = (x, league) => {
+    if (Array.isArray(x)) return x.forEach((y) => walk(y, league));
+    if (x && typeof x === "object") {
+      if ((x.homeTeam || x.home) && (x.awayTeam || x.away)) out.push({ ...x, _league: league || x.leagueName || "" });
+      for (const [k, v] of Object.entries(x)) if (typeof v === "object") walk(v, x.name && (k === "matches" || k === "groups") ? x.name : league);
+    }
+  };
+  walk(data, "");
+  return out;
+}
+const teamName = (t) => (typeof t === "object" ? t.name || "" : t || "");
+async function tabSports() {
+  loading();
+  try {
+    const [home, events, leagues] = await Promise.all([api("/api/v1/sports/home"), api("/api/v1/sports/events"), api("/api/v1/sports/leagues")]);
+    const evArr = Array.isArray(events) ? events : findArrays(events)[0] || [];
+    if (evArr.length && evArr[0].links) ctx.link = evArr[0].links;
+    const lgArr = Array.isArray(leagues) ? leagues : findArrays(leagues)[0] || [];
+    if (lgArr.length) ctx.leagueId = lgArr[0].id || lgArr[0].leagueId || "";
+    const matches = flattenMatches(home);
+    if (matches.length) ctx.matchId = matches[0].id || matches[0].matchId || "";
+    view.innerHTML = `
+    <h2>Stream Events (${evArr.length})</h2>
+    <div class="list">${evArr.slice(0, 25).map((ev) => `<div class="item" onclick="openEvent('${esc(String(ev.links || "")).replace(/'/g, "")}')"><div class="grow"><b>${esc(ev.title || ev.name || "Event")}</b><small>${esc(ev.category || "")} ${ev.streamCount != null ? "· " + ev.streamCount + " servers" : ""}</small></div>${ev.live ? '<span class="badge red">LIVE</span>' : '<span class="badge grey">UPCOMING</span>'}</div>`).join("") || '<p class="muted">No events.</p>'}</div>
+    <h2>Leagues</h2>
+    <div>${lgArr.map((l) => `<span class="pill click" onclick="openLeague('${esc(String(l.id || l.leagueId || ""))}','${esc((l.name || "").replace(/'/g, ""))}')">${esc(l.name || l.title || "")}</span>`).join("")}</div>
+    <h2>Matches</h2>
+    <div class="list">${matches.slice(0, 30).map((m) => `<div class="item" onclick="openMatch('${esc(String(m.id || m.matchId || ""))}')"><div class="grow"><b>${esc(teamName(m.homeTeam || m.home))} vs ${esc(teamName(m.awayTeam || m.away))}</b><small>${esc(m._league || "")} ${m.status ? "· " + esc(m.status) : ""}</small></div><b>${esc(m.homeScore ?? m.score?.home ?? "")}${(m.homeScore != null || m.score) ? " : " : ""}${esc(m.awayScore ?? m.score?.away ?? "")}</b></div>`).join("") || '<p class="muted">No matches in sports home.</p>'}</div>
+    <p class="muted" style="margin-top:10px">Today's full list: <a href="#" onclick="openDayMatches();return false">/sports/matches</a></p>`;
+  } catch (e) { showErr(e); }
+}
+async function openDayMatches() {
+  loading();
+  try {
+    const d = await api("/api/v1/sports/matches");
+    const matches = flattenMatches(d);
+    if (matches.length) ctx.matchId = matches[0].id || matches[0].matchId || "";
+    view.innerHTML = `<button class="btn ghost" onclick="tabSports()">← Back</button><h2>Today's Matches (${matches.length})</h2><div class="list">${matches.map((m) => `<div class="item" onclick="openMatch('${esc(String(m.id || m.matchId || ""))}')"><div class="grow"><b>${esc(teamName(m.homeTeam || m.home))} vs ${esc(teamName(m.awayTeam || m.away))}</b><small>${esc(m._league || "")}</small></div><b>${esc(m.homeScore ?? "")}${m.homeScore != null ? " : " : ""}${esc(m.awayScore ?? "")}</b></div>`).join("") || '<p class="muted">None.</p>'}</div>`;
+  } catch (e) { showErr(e); }
+}
+async function openEvent(link) {
+  loading();
+  try {
+    const chs = await api("/api/v1/sports/channels", { link });
+    const arr = Array.isArray(chs) ? chs : chs.channels || [];
+    view.innerHTML = `<button class="btn ghost" onclick="tabSports()">← Back</button><h2>Channels (${arr.length})</h2><div id="chPlayer"></div><div class="list" style="margin-top:10px">${arr.map((c) => `<div class="item" onclick="playChannel('${esc((c.url || c.link || "").replace(/'/g, ""))}')"><div class="grow"><b>${esc(c.name || "Channel")}</b><small>${c.drm ? "DRM — cannot play in a browser" : c.alive === false ? "Not responding" : "HLS stream"}</small></div>${c.drm ? '<span class="badge grey">DRM</span>' : c.alive === false ? '<span class="badge grey">DEAD</span>' : '<span class="badge">PLAYABLE</span>'}</div>`).join("") || '<p class="muted">No channels.</p>'}</div>`;
+  } catch (e) { showErr(e); }
+}
+function playChannel(url) {
+  const box = document.getElementById("chPlayer");
+  box.innerHTML = `<video id="chv" controls playsinline></video>`;
+  playIn("chv", url);
+}
+async function openLeague(leagueId, name) {
+  loading();
+  try {
+    const [lm, st] = await Promise.all([api("/api/v1/sports/league-matches", { leagueId }), api("/api/v1/sports/standings", { leagueId })]);
+    const matches = flattenMatches(lm);
+    const rows = Array.isArray(st) ? st : findArrays(st).sort((a, b) => b.length - a.length)[0] || [];
+    view.innerHTML = `<button class="btn ghost" onclick="tabSports()">← Back</button><h2>${esc(name || "League")}</h2>
+    ${rows.length ? `<h2>Standings</h2><div style="overflow-x:auto"><table><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Pts</th></tr>${rows.map((r) => `<tr><td>${esc(r.position ?? r.pos ?? "")}</td><td>${esc(r.team?.name || r.teamName || r.name || "")}</td><td>${esc(r.played ?? r.matchesPlayed ?? "")}</td><td>${esc(r.won ?? r.wins ?? "")}</td><td>${esc(r.drawn ?? r.draws ?? "")}</td><td>${esc(r.lost ?? r.losses ?? "")}</td><td><b>${esc(r.points ?? "")}</b></td></tr>`).join("")}</table></div>` : ""}
+    <h2>Matches</h2><div class="list">${matches.map((m) => `<div class="item" onclick="openMatch('${esc(String(m.id || m.matchId || ""))}')"><div class="grow"><b>${esc(teamName(m.homeTeam || m.home))} vs ${esc(teamName(m.awayTeam || m.away))}</b></div><b>${esc(m.homeScore ?? "")}${m.homeScore != null ? " : " : ""}${esc(m.awayScore ?? "")}</b></div>`).join("") || '<p class="muted">None.</p>'}</div>`;
+  } catch (e) { showErr(e); }
+}
+async function openMatch(matchId) {
+  loading();
+  try {
+    const d = await api("/api/v1/sports/match", { matchId });
+    const parts = [["Events", "/api/v1/sports/match/events"], ["Stats", "/api/v1/sports/match/stats"], ["Lineup", "/api/v1/sports/match/lineup"], ["H2H", "/api/v1/sports/match/h2h"], ["Flow", "/api/v1/sports/match/flow"]];
+    view.innerHTML = `<button class="btn ghost" onclick="tabSports()">← Back</button><h2>Match Centre</h2><pre>${esc(JSON.stringify(d, null, 2).slice(0, 3000))}</pre>
+    <div style="margin:12px 0">${parts.map(([n, p]) => `<span class="pill click" data-p="${p}" data-n="${n}">${n}</span>`).join("")}</div><div id="matchSub"></div>`;
+    view.querySelectorAll("[data-p]").forEach((el) => el.onclick = async () => {
+      const box = document.getElementById("matchSub");
+      box.innerHTML = '<div class="spin">Loading ' + el.dataset.n + '…</div>';
+      try { const r = await api(el.dataset.p, { matchId }); box.innerHTML = `<pre>${esc(JSON.stringify(r, null, 2).slice(0, 6000))}</pre>`; }
+      catch (e) { box.innerHTML = `<div class="err">⚠ ${esc(e.message)}</div>`; }
+    });
+  } catch (e) { showErr(e); }
+}
+
+// ---------- LIVE TV ----------
+async function tabLive() {
+  loading();
+  try {
+    const d = await api("/api/v1/live/channels");
+    const arr = Array.isArray(d) ? d : d.channels || [];
+    view.innerHTML = `<h2>Live TV (${arr.length})</h2><div id="tvBox"></div><div class="list" style="margin-top:10px">${arr.map((c, i) => `<div class="item" onclick="playTv(${i})"><div class="grow"><b>${esc(c.name || "Channel")}</b><small>${esc(c.category || c.group || "")}</small></div><span class="badge">WATCH</span></div>`).join("")}</div>`;
+    window._tv = arr;
+  } catch (e) { showErr(e); }
+}
+function playTv(i) {
+  const c = window._tv[i]; const url = c.url || c.stream || c.link || "";
+  const box = document.getElementById("tvBox");
+  if (/youtube|youtu\.be/.test(url)) { const id = (url.match(/(?:embed\/|v=|youtu\.be\/)([\w-]{6,})/) || [])[1]; box.innerHTML = id ? `<iframe width="100%" height="420" style="border:0;border-radius:12px" src="https://www.youtube.com/embed/${id}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>` : `<p class="muted">Open: <a href="${esc(url)}" target="_blank">${esc(url)}</a></p>`; return; }
+  box.innerHTML = `<video id="tvv" controls playsinline></video>`;
+  playIn("tvv", url);
+}
+
+// ---------- MUSIC ----------
+async function tabMusic() {
+  view.innerHTML = `<h2>Music Search</h2>
+  <div class="searchbar"><input id="muq" placeholder="Search tracks… e.g. Afrobeats"><button class="btn" id="mugo">Search</button></div><div id="mures"><p class="muted">Search the music catalogue, or use the download box below.</p></div>
+  <h2>Music Download</h2>
+  <div class="searchbar"><input id="dlq" placeholder="Song name — e.g. Juice WRLD Myself"><button class="btn" id="dlgo">Get MP3 link</button></div><div id="dlres"></div>`;
+  const go = async () => {
+    const q = document.getElementById("muq").value.trim() || "Afrobeats";
+    const box = document.getElementById("mures"); box.innerHTML = '<div class="spin">Searching…</div>';
+    try {
+      const res = await api("/api/v1/music/search", { q });
+      const arr = findArrays(res)[0] || [];
+      box.innerHTML = arr.length ? `<div class="grid">${arr.map((it) => posterCard(it, "")).join("")}</div>` : '<p class="muted">No tracks.</p>';
+    } catch (e) { box.innerHTML = `<div class="err">⚠ ${esc(e.message)}</div>`; }
+  };
+  document.getElementById("mugo").onclick = go;
+  document.getElementById("dlgo").onclick = async () => {
+    const q = document.getElementById("dlq").value.trim(); if (!q) return;
+    const box = document.getElementById("dlres"); box.innerHTML = '<div class="spin">Finding the track…</div>';
+    try {
+      const d = await api("/api/v1/music/download", { q, format: "mp3", bitrate: 320 });
+      box.innerHTML = `<div class="item"><div class="grow"><b>${esc(d.title || q)}</b><small>MP3 · ${d.bitrate} kbps</small></div><a class="btn ghost" href="${esc(d.downloadUrl)}" target="_blank">Open link</a><a class="btn" href="${esc(d.downloadUrl)}" download>Download</a></div><audio controls style="width:100%;margin-top:10px" src="${esc(d.downloadUrl)}"></audio>`;
+    } catch (e) { box.innerHTML = `<div class="err">⚠ ${esc(e.message)}</div>`; }
+  };
+}
+
+// ---------- NOVELS ----------
+async function tabNovels() {
+  view.innerHTML = `<h2>Novels</h2><div class="searchbar"><input id="nq" placeholder="Search novels… e.g. werewolf"><button class="btn" id="ngo">Search</button></div><div id="nres"><p class="muted">Search to browse novels, read chapters and get recommendations.</p></div>`;
+  const go = async () => {
+    const q = document.getElementById("nq").value.trim() || "werewolf";
+    const box = document.getElementById("nres"); box.innerHTML = '<div class="spin">Searching…</div>';
+    try {
+      const res = await api("/api/v1/novels/search", { q });
+      const arr = findArrays(res)[0] || [];
+      box.innerHTML = arr.length ? `<div class="grid">${arr.map((n) => posterCard(n, `openNovel('${esc(String(n.id || n.novelId || "")).replace(/'/g, "")}','${esc(itemTitle(n).replace(/'/g, ""))}')`)).join("")}</div>` : '<p class="muted">No novels.</p>';
+    } catch (e) { box.innerHTML = `<div class="err">⚠ ${esc(e.message)}</div>`; }
+  };
+  document.getElementById("ngo").onclick = go; go();
+}
+async function openNovel(novelId, title) {
+  loading(); ctx.novelId = novelId;
+  try {
+    const [chs, recs] = await Promise.all([api("/api/v1/novels/chapters", { novelId }), api("/api/v1/novels/recommendations", { novelId }).catch(() => null)]);
+    const arr = Array.isArray(chs) ? chs : findArrays(chs)[0] || [];
+    if (arr.length) ctx.fileUrl = arr[0].fileUrl || arr[0].url || "";
+    const recArr = recs ? findArrays(recs)[0] || [] : [];
+    view.innerHTML = `<button class="btn ghost" onclick="tabNovels()">← Back</button><h2>${esc(title || "Novel")}</h2>
+    <div class="list">${arr.map((c) => `<div class="item" onclick="readChapter('${esc(String(c.fileUrl || c.url || "")).replace(/'/g, "")}','${esc((c.title || c.name || "Chapter").replace(/'/g, ""))}')"><div class="grow"><b>${esc(c.title || c.name || "Chapter")}</b></div><span class="badge">READ</span></div>`).join("") || '<p class="muted">No chapters.</p>'}</div>
+    ${recArr.length ? `<h2>You May Also Like</h2><div class="row">${recArr.map((n) => posterCard(n, `openNovel('${esc(String(n.id || n.novelId || "")).replace(/'/g, "")}','${esc(itemTitle(n).replace(/'/g, ""))}')`)).join("")}</div>` : ""}`;
+  } catch (e) { showErr(e); }
+}
+async function readChapter(fileUrl, title) {
+  loading();
+  try {
+    const c = await api("/api/v1/novels/chapter", { fileUrl });
+    const text = typeof c === "string" ? c : c.content || c.text || c.chapterContent || JSON.stringify(c, null, 2);
+    view.innerHTML = `<button class="btn ghost" onclick="tabNovels()">← Back</button><h2>${esc(title)}</h2><div class="reader">${esc(text)}</div>`;
+  } catch (e) { showErr(e); }
+}
+
+// ---------- NEWS ----------
+async function tabNews() {
+  loading();
+  try {
+    const d = await api("/api/v1/news");
+    const arr = Array.isArray(d) ? d : findArrays(d)[0] || [];
+    view.innerHTML = `<h2>News (${arr.length})</h2><div class="list">${arr.map((a) => `<div class="item" onclick="window.open('${esc((a.url || a.link || "").replace(/'/g, ""))}','_blank')"><div class="grow"><b>${esc(a.title || "")}</b><small>${esc(a.source || "")} ${a.publishedAt || a.date ? "· " + esc(a.publishedAt || a.date) : ""}</small></div></div>`).join("") || '<p class="muted">No articles.</p>'}</div>`;
+  } catch (e) { showErr(e); }
+}
+
+// ---------- SHORTS ----------
+async function tabShorts() {
+  loading();
+  try {
+    const [cats, feed] = await Promise.all([api("/api/v1/shorts/categories").catch(() => null), api("/api/v1/shorts/feed", { kind: "latest" }).catch(() => null)]);
+    const catArr = cats ? findArrays(cats)[0] || [] : [];
+    const feedArr = feed ? findArrays(feed)[0] || [] : [];
+    if (feedArr.length) ctx.shortId = itemId(feedArr[0]);
+    view.innerHTML = `<h2>Shorts</h2>
+    ${catArr.length ? `<div>${catArr.map((c) => `<span class="pill click" onclick="openShortCat('${esc(String(c.tabId ?? c.id ?? "0"))}')">${esc(c.name || c.title || "Category")}</span>`).join("")}</div>` : ""}
+    <div id="shortRes" style="margin-top:12px">${feedArr.length ? `<div class="grid">${feedArr.map((s) => posterCard(s, `openShort('${itemId(s)}')`)).join("")}</div>` : '<p class="muted">The shorts feed returned no items from this server right now (the shorts provider restricts some regions). The endpoints are wired and answer — try the categories above or the API Test tab.</p>'}</div>`;
+  } catch (e) { showErr(e); }
+}
+async function openShortCat(tabId) {
+  const box = document.getElementById("shortRes"); box.innerHTML = '<div class="spin">Loading…</div>';
+  try {
+    const d = await api("/api/v1/shorts/category", { tabId });
+    const arr = findArrays(d)[0] || [];
+    box.innerHTML = arr.length ? `<div class="grid">${arr.map((s) => posterCard(s, `openShort('${itemId(s)}')`)).join("")}</div>` : '<p class="muted">No shorts in this category from this server right now.</p>';
+  } catch (e) { box.innerHTML = `<div class="err">⚠ ${esc(e.message)}</div>`; }
+}
+async function openShort(subjectId) {
+  loading();
+  try {
+    const [info, eps] = await Promise.all([api("/api/v1/shorts/info", { subjectId }), api("/api/v1/shorts/episodes", { subjectId })]);
+    const s = info.subject || info;
+    const epArr = Array.isArray(eps) ? eps : findArrays(eps)[0] || [];
+    view.innerHTML = `<button class="btn ghost" onclick="tabShorts()">← Back</button>
+    <div class="detail" style="margin-top:14px"><img class="poster" src="${esc(itemCover(s))}"><div class="info"><h1>${esc(itemTitle(s))}</h1><p>${esc(s.description || s.intro || "")}</p></div></div>
+    <h2>Episodes (${epArr.length})</h2><div class="epgrid">${epArr.map((ep, i) => `<button>Episode ${ep.episode ?? ep.ep ?? i + 1}</button>`).join("") || '<p class="muted">None returned.</p>'}</div>`;
+  } catch (e) { showErr(e); }
+}
+
+// ---------- API TEST (all 33 endpoints) ----------
+const CATALOGUE = [
+  ["Movies", "/api/v1/movies/home", {}], ["Movies", "/api/v1/movies/trending", { perPage: 5 }], ["Movies", "/api/v1/movies/search", { q: "avatar" }],
+  ["Movies", "/api/v1/movies/detail", { subjectId: "8906247916759695608" }], ["Movies", "/api/v1/movies/playback", { subjectId: "8906247916759695608", season: 0, episode: 0 }],
+  ["Movies", "/api/v1/movies/download", { subjectId: "8906247916759695608", season: 0, episode: 0 }], ["Movies", "/api/v1/movies/actor", { staffId: "@staffId", name: "" }],
+  ["Sports", "/api/v1/sports/home", {}], ["Sports", "/api/v1/sports/events", {}], ["Sports", "/api/v1/sports/channels", { link: "@link" }],
+  ["Sports", "/api/v1/sports/leagues", {}], ["Sports", "/api/v1/sports/matches", {}], ["Sports", "/api/v1/sports/league-matches", { leagueId: "@leagueId" }],
+  ["Sports", "/api/v1/sports/match", { matchId: "@matchId" }], ["Sports", "/api/v1/sports/match/events", { matchId: "@matchId" }],
+  ["Sports", "/api/v1/sports/match/stats", { matchId: "@matchId" }], ["Sports", "/api/v1/sports/match/lineup", { matchId: "@matchId" }],
+  ["Sports", "/api/v1/sports/match/h2h", { matchId: "@matchId" }], ["Sports", "/api/v1/sports/match/flow", { matchId: "@matchId" }],
+  ["Sports", "/api/v1/sports/standings", { leagueId: "@leagueId" }],
+  ["Live TV", "/api/v1/live/channels", {}],
+  ["Music", "/api/v1/music/search", { q: "Afrobeats" }], ["Music", "/api/v1/music/download", { q: "Juice WRLD Myself", format: "mp3", bitrate: 320 }],
+  ["Novels", "/api/v1/novels/search", { q: "werewolf" }], ["Novels", "/api/v1/novels/chapters", { novelId: "@novelId" }],
+  ["Novels", "/api/v1/novels/chapter", { fileUrl: "@fileUrl" }], ["Novels", "/api/v1/novels/recommendations", { novelId: "@novelId" }],
+  ["News", "/api/v1/news", {}],
+  ["Shorts", "/api/v1/shorts/feed", { kind: "latest" }], ["Shorts", "/api/v1/shorts/info", { subjectId: "@shortId" }],
+  ["Shorts", "/api/v1/shorts/episodes", { subjectId: "@shortId" }], ["Shorts", "/api/v1/shorts/categories", {}], ["Shorts", "/api/v1/shorts/category", { tabId: 0 }],
+];
+function tabTest() {
+  view.innerHTML = `<h2>API Test — all ${CATALOGUE.length} endpoints</h2>
+  <p class="muted">Every endpoint of the Cinemax API, called live through this site's own server key. Chained values (first event, league, match, novel…) fill in automatically as results arrive. <button class="btn" id="runAll" style="margin-left:8px">Run all</button></p><div id="testList" style="margin-top:14px">
+  ${CATALOGUE.map(([cat, path], i) => `<div class="testrow"><div class="meta"><b>${cat}</b> · <code>GET ${path}</code><div class="st" id="st${i}">not run</div><div id="out${i}"></div></div><button class="btn ghost" id="run${i}">Run</button></div>`).join("")}</div>`;
+  CATALOGUE.forEach((entry, i) => { document.getElementById("run" + i).onclick = () => runEndpoint(i); });
+  document.getElementById("runAll").onclick = async (e) => { e.target.disabled = true; for (let i = 0; i < CATALOGUE.length; i++) await runEndpoint(i); e.target.disabled = false; };
+}
+function resolveParams(params) {
+  const out = {};
+  for (const [k, v] of Object.entries(params)) {
+    if (typeof v === "string" && v.startsWith("@")) { const val = ctx[v.slice(1)]; if (val) out[k] = val; }
+    else out[k] = v;
+  }
+  return out;
+}
+function harvest(path, data) {
+  try {
+    if (path.endsWith("/sports/events")) { const a = findArrays(data)[0] || []; if (a[0] && a[0].links) ctx.link = a[0].links; }
+    if (path.endsWith("/sports/leagues")) { const a = findArrays(data)[0] || []; if (a[0]) ctx.leagueId = a[0].id || a[0].leagueId || ctx.leagueId; }
+    if (path.includes("/sports/matches") || path.endsWith("/sports/home") || path.endsWith("/league-matches")) { const m = flattenMatches(data); if (m[0]) ctx.matchId = m[0].id || m[0].matchId || ctx.matchId; }
+    if (path.endsWith("/novels/search")) { const a = findArrays(data)[0] || []; if (a[0]) ctx.novelId = a[0].id || a[0].novelId || ctx.novelId; }
+    if (path.endsWith("/novels/chapters")) { const a = Array.isArray(data) ? data : findArrays(data)[0] || []; if (a[0]) ctx.fileUrl = a[0].fileUrl || a[0].url || ctx.fileUrl; }
+    if (path.endsWith("/movies/detail")) { const cast = data.cast || (data.subject && data.subject.cast) || []; if (cast[0] && cast[0].staffId) ctx.staffId = cast[0].staffId; }
+    if (path.endsWith("/shorts/feed") || path.endsWith("/shorts/category")) { const a = findArrays(data)[0] || []; if (a[0]) ctx.shortId = itemId(a[0]) || ctx.shortId; }
+  } catch (e) {}
+}
+async function runEndpoint(i) {
+  const entry = CATALOGUE[i];
+  const path = entry[1], rawParams = entry[2];
+  const st = document.getElementById("st" + i), out = document.getElementById("out" + i);
+  const params = resolveParams(rawParams);
+  const missing = Object.entries(rawParams).filter(([k, v]) => typeof v === "string" && v.startsWith("@") && !params[k]);
+  st.innerHTML = '<span class="spin">running…</span>';
+  const t0 = performance.now();
+  try {
+    const data = await api(path, params);
+    harvest(path, data);
+    const ms = Math.round(performance.now() - t0);
+    const size = JSON.stringify(data).length;
+    st.innerHTML = `<span class="ok">✓ 200</span> · ${ms} ms · ${(size / 1024).toFixed(1)} KB of data`;
+    out.innerHTML = `<pre>${esc(JSON.stringify(data, null, 2).slice(0, 2500))}</pre>`;
+  } catch (e) {
+    st.innerHTML = `<span style="color:#ff5b60">✗ ${esc(e.message)}</span>` + (missing.length ? ` <span class="muted">(needs ${missing.map(([k]) => k).join(", ")} — run the endpoint that provides it first)</span>` : "");
+    out.innerHTML = "";
+  }
+}
+
+fillTrending();
+tabMovies();
+</script>
+</body>
+</html>
