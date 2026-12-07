@@ -320,7 +320,11 @@ function playIn(el, url) {
 // ---------- hero search + trending + categories ----------
 async function heroSearch(q) {
   q = (q || "").trim(); if (!q) return;
-  setTab("movies");
+  // Highlight the Movies tab WITHOUT calling setTab("movies"): setTab fires
+  // tabMovies(), whose slower home+trending fetch would overwrite these
+  // search results when it finished.
+  currentTab = "movies";
+  document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === "movies"));
   loading();
   try {
     const res = await api("/api/v1/movies/search", { q, perPage: 30 });
