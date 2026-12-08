@@ -7,6 +7,8 @@
 //   browser never sees the key. Only /api/v1/* paths are forwarded.
 // - /api/admin/login + /api/admin/stats: Bera-only admin login against
 //   the API's /api/auth/login (checks is_admin), session in memory.
+// - /drama/<seriesId>/<episode>: share landing page for Drama episodes
+//   (Open Graph preview card + cinemax:// deep link + APK download).
 // - /proxy: media proxy for the provider CDNs (hakunaymatata/aoneroom),
 //   so HLS sport/live-TV streams can play in the browser player.
 const http = require("http");
@@ -115,6 +117,94 @@ function adminLogout(req, res) {
   res.end(JSON.stringify({ ok: true }));
 }
 
+
+// --- Drama share landing page ---
+const APK_URL = "https://github.com/bera-tech-ai/cinemax-trial/releases/download/ui-v14/app-release.apk";
+function escHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+async function dramaLanding(req, res, seriesId, episode, season) {
+  let detail = null;
+  if (CX_API_KEY) {
+    try {
+      const r = await fetch(`${API_BASE}/api/v1/movies/detail?subjectId=${encodeURIComponent(seriesId)}`, {
+        headers: { "x-api-key": CX_API_KEY, Accept: "application/json" },
+      });
+      const j = await r.json().catch(() => ({}));
+      if (j && j.success && j.data) detail = j.data;
+    } catch { /* generic card below */ }
+  }
+  const title = (detail && (detail.title || detail.name)) || "Short Drama";
+  const poster = (detail && (detail.backdrop || detail.cover)) || "";
+  const genre = (detail && detail.genre) || "Short Drama";
+  const rating = detail && detail.rating ? ` · ★ ${detail.rating}` : "";
+  const rawDesc = String((detail && detail.description) || "").replace(/\s+/g, " ").trim();
+  const hook = rawDesc ? (rawDesc.length > 180 ? rawDesc.slice(0, 177).trimEnd() + "…" : rawDesc) : "Watch this episode free on Cinemax — full-screen short dramas, episode after episode.";
+  const epLabel = season > 1 ? `Season ${season} · Ep ${episode}` : `Ep ${episode}`;
+  const pageTitle = `${title} · ${epLabel} — Cinemax Drama`;
+  const deepLink = `cinemax://drama/${encodeURIComponent(seriesId)}/${episode}${season > 1 ? `?season=${season}` : ""}`;
+  const proto = req.headers["x-forwarded-proto"] || "https";
+  const host = req.headers["x-forwarded-host"] || req.headers.host || "";
+  const canonical = host ? `${proto}://${host}${req.url.split("?")[0]}` : "";
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escHtml(pageTitle)}</title>
+<meta name="description" content="${escHtml(hook)}">
+<meta property="og:type" content="video.episode">
+<meta property="og:site_name" content="Cinemax">
+<meta property="og:title" content="${escHtml(pageTitle)}">
+<meta property="og:description" content="${escHtml(hook)}">
+${poster ? `<meta property="og:image" content="${escHtml(poster)}">` : ""}
+${canonical ? `<meta property="og:url" content="${escHtml(canonical)}">` : ""}
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #050505; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 20px 18px 40px; }
+  .brand { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+  .brand .mark { width: 26px; height: 26px; border-radius: 8px; background: #FF151B; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .brand .name { font-style: italic; font-weight: 900; letter-spacing: 1.5px; font-size: 20px; }
+  .brand .tag { color: #FF151B; font-weight: 900; font-size: 12px; letter-spacing: 1px; margin-left: 2px; }
+  .poster { width: 100%; aspect-ratio: 9 / 12; object-fit: cover; border-radius: 20px; background: #151515; display: block; }
+  .poster-empty { width: 100%; aspect-ratio: 9 / 12; border-radius: 20px; background: #151515; display: flex; align-items: center; justify-content: center; color: #FF151B; font-size: 64px; }
+  h1 { font-size: 27px; font-weight: 900; margin-top: 20px; line-height: 1.15; }
+  .ep { color: #FF151B; font-weight: 900; margin-top: 7px; font-size: 15px; }
+  .meta { color: #A7A7A7; font-size: 13px; margin-top: 5px; }
+  .hook { color: #E8E8E8; font-size: 15px; line-height: 1.55; margin-top: 14px; }
+  .btn { display: block; text-align: center; text-decoration: none; font-weight: 900; border-radius: 26px; padding: 16px; margin-top: 16px; font-size: 16px; }
+  .btn-red { background: #FF151B; color: #fff; }
+  .btn-dark { background: #1B1B1B; color: #fff; border: 1px solid #2A2A2A; }
+  .note { color: #A7A7A7; font-size: 12px; text-align: center; margin-top: 14px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><span class="mark">▶</span><span class="name">CINEMAX</span><span class="tag">DRAMA</span></div>
+  ${poster ? `<img class="poster" src="${escHtml(poster)}" alt="${escHtml(title)} poster">` : `<div class="poster-empty">▶</div>`}
+  <h1>${escHtml(title)}</h1>
+  <div class="ep">${escHtml(epLabel)}</div>
+  <div class="meta">${escHtml(genre)}${escHtml(rating)}</div>
+  <p class="hook">${escHtml(hook)}</p>
+  <a class="btn btn-red" href="${escHtml(deepLink)}">▶ Watch in the Cinemax app</a>
+  <a class="btn btn-dark" href="${APK_URL}">⬇ Get Cinemax — free Android APK</a>
+  <p class="note">Already have Cinemax? The watch button opens this exact episode.<br>New here? Install the app, then tap this link again.</p>
+</div>
+<script>
+  // On Android, try to open the app straight to this episode. If the app is
+  // not installed the page simply stays here with the download button.
+  if (/Android/i.test(navigator.userAgent)) {
+    setTimeout(function () { window.location.href = ${JSON.stringify(deepLink)}; }, 700);
+  }
+</script>
+</body>
+</html>`;
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" });
+  res.end(html);
+}
+
 // --- media proxy for provider CDNs (sports / live TV HLS in the browser) ---
 const ALLOWED = /(^|\.)(hakunaymatata\.com|aoneroom\.com)$/i;
 async function proxyMedia(req, res, target) {
@@ -140,7 +230,9 @@ async function proxyMedia(req, res, target) {
 
 function handler(req, res) {
   const raw = req.url || "/";
-  const p = decodeURIComponent(raw.split("?")[0]);
+  let p = decodeURIComponent(raw.split("?")[0]);
+  const prefix = p.match(/^\/web\/[^/]+(\/.*)?$/); // BeraHost path prefix, if it reaches us
+  if (prefix) p = prefix[1] || "/";
   if (p === "/api/admin/login" && req.method === "POST") return void adminLogin(req, res);
   if (p === "/api/admin/stats" && req.method === "GET") return void adminStats(req, res);
   if (p === "/api/admin/logout" && req.method === "POST") return void adminLogout(req, res);
@@ -148,6 +240,11 @@ function handler(req, res) {
   if (p === "/proxy") {
     const target = new URL(raw, "http://x").searchParams.get("url") || "";
     return void proxyMedia(req, res, target);
+  }
+  const dramaMatch = p.match(/^\/drama\/([\w-]+)\/(\d{1,5})\/?$/);
+  if (dramaMatch && req.method === "GET") {
+    const season = Math.min(99, Math.max(1, parseInt(new URL(raw, "http://x").searchParams.get("season") || "1", 10) || 1));
+    return void dramaLanding(req, res, dramaMatch[1], parseInt(dramaMatch[2], 10), season);
   }
   if (p.startsWith("/api/")) return sendJson(res, 404, { success: false, code: 404, message: "Not found." });
   let filePath = p === "/" ? "/index.html" : p;

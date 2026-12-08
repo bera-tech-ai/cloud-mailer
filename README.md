@@ -15,7 +15,7 @@ every visitor: no accounts, no sign-up, no API keys for visitors.
   fetches fine, unlike the movie files). Everything else — streaming a full
   movie or episode, downloading a movie, a song, or a sports/live-TV stream —
   points the visitor to download the free Cinemax Android app
-  (`releases/download/ui-v13/app-release.apk`).
+  (`releases/download/ui-v14/app-release.apk`).
 - `server.js` (zero dependencies) serves the site and proxies same-origin
   `/api/v1/*` to the Cinemax API, injecting the server-side admin key
   (`CX_API_KEY` env var) as the `x-api-key` header. The browser never sees
