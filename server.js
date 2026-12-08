@@ -119,7 +119,7 @@ function adminLogout(req, res) {
 
 
 // --- Drama share landing page ---
-const APK_URL = "https://github.com/bera-tech-ai/cinemax-trial/releases/download/ui-v14/app-release.apk";
+const APK_URL = "https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk";
 function escHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
