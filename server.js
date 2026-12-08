@@ -138,7 +138,7 @@ async function proxyMedia(req, res, target) {
   } catch { if (!res.headersSent) res.writeHead(502); res.end("proxy error"); }
 }
 
-http.createServer((req, res) => {
+function handler(req, res) {
   const raw = req.url || "/";
   const p = decodeURIComponent(raw.split("?")[0]);
   if (p === "/api/admin/login" && req.method === "POST") return void adminLogin(req, res);
@@ -157,4 +157,11 @@ http.createServer((req, res) => {
   }
   res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-store" });
   fs.createReadStream(file).pipe(res);
-}).listen(PORT, "0.0.0.0", () => console.log("cinemax-save listening on", PORT));
+}
+
+// Vercel imports this file as a serverless handler (api/index.js); run
+// directly it listens like before (BeraHost).
+module.exports = handler;
+if (require.main === module) {
+  http.createServer(handler).listen(PORT, "0.0.0.0", () => console.log("cinemax-save listening on", PORT));
+}
