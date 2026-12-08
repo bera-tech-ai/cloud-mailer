@@ -1,16 +1,21 @@
 # Cinemax Save
 
-Free movie, music and sports downloader website — the OmniSave design, powered by the
-[Cinemax API](https://moviebox-pi-six.vercel.app). Free for every visitor: no accounts,
-no sign-up, no API keys for visitors.
+Search-first front door for the Cinemax catalogue — the OmniSave design,
+powered by the [Cinemax API](https://moviebox-pi-six.vercel.app). Free for
+every visitor: no accounts, no sign-up, no API keys for visitors.
 
 ## How it works
 
 - The site is a static single page (`webroot/`) in the OmniSave dark-teal design:
   hero + big search bar, 3 steps, Trending Searches, category cards, app + API cards,
-  quality explainer, FAQ, footer — with all 33 Cinemax API endpoints wired
-  (movies incl. download, sports incl. channels, live TV, music incl. download,
-  novels, news, shorts).
+  explainer, FAQ, footer — with all 33 Cinemax API endpoints wired
+  (movies, sports incl. channels, live TV, music, novels, news, shorts).
+- **Search only.** Visitors search and browse the catalogue. Trailers play
+  in the browser (the API's `trailerUrl`, an MP4 on the provider CDN — it
+  fetches fine, unlike the movie files). Everything else — streaming a full
+  movie or episode, downloading a movie, a song, or a sports/live-TV stream —
+  points the visitor to download the free Cinemax Android app
+  (`releases/download/ui-v13/app-release.apk`).
 - `server.js` (zero dependencies) serves the site and proxies same-origin
   `/api/v1/*` to the Cinemax API, injecting the server-side admin key
   (`CX_API_KEY` env var) as the `x-api-key` header. The browser never sees
@@ -30,8 +35,7 @@ only in the deployment's env vars — never in this repo.
 
 ## Honest limits
 
-- Movie downloads are 360p/480p + subtitles (what the API returns).
+- Movie files are handed to the app only — the provider's file host refuses
+  browser downloads (it only accepts MovieBox's own referers). The Cinemax
+  Android app downloads them fine on a phone.
 - No paste-a-link YouTube/Instagram/TikTok downloaders (no API endpoint).
-- Movie files are handed over as direct download links only — the provider's
-  file host refuses browser playback. Live sports and live TV do play in the
-  browser.
