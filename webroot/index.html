@@ -382,7 +382,7 @@ async function legacyPlayback(){
   legacyPromise=legacy('/api/v1/movies/playback?'+q,0).then(d=>{legacyStreams=d.streams||[];return legacyStreams}).catch(e=>{legacyPromise=null;throw e});
   return legacyPromise;
 }
-function prefetchPlayback(){ if(cur&&cur.detailPath) legacyPlayback().catch(()=>{}); }
+function prefetchPlayback(){ if(cur) legacyPlayback().catch(()=>{}); }
 function playDirect(streams,status,video){
   const pick=streams.find(s=>String(s.resolution)===curQuality)||streams[0];
   if(!pick||!pick.url)return false;
@@ -399,28 +399,31 @@ async function watchTitle(){
   const video=document.getElementById('video');
   video.onplaying=()=>{status.textContent='▶ Playing '+cur.title+(cur.isSeries?` S${curSeason} E${curEpisode}`:'')+' · full playback'};
   video.onwaiting=()=>{if(video.currentTime>0)status.textContent='Buffering…'};
-  // Fast path (pre-database behaviour): direct MP4 from viewer's own
-  // connection, prefetched on title open. Bera API TS proxy is fallback.
-  const direct=legacyPlayback().catch(()=>[]);
-  const quick=await Promise.race([direct,new Promise(r=>setTimeout(()=>r(null),2500))]);
-  if(gen!==watchGen)return;
-  if(quick&&quick.length&&playDirect(quick,status,video))return;
-  if(cur.src!=='bera'){
-    const streams=quick||await direct;
+  // Restored pre-database proxy behaviour: direct MP4 from the viewer's
+  // own connection first (prefetched on title open, ~5s start on phone).
+  // Bera API TS proxy is only a fallback if direct fails. Postgres keys,
+  // Sports and categories are untouched.
+  try{
+    const streams=await legacyPlayback();
     if(gen!==watchGen)return;
-    if(streams.length&&playDirect(streams,status,video))return;
-    status.innerHTML='⚠ No stream returned yet. <b>Tap Reload stream to retry.</b>';return;
-  }
+    if(streams.length){
+      const pick=streams.find(s=>String(s.resolution)===curQuality)||streams[0];
+      let fellBack=false;
+      video.onerror=()=>{if(!fellBack&&gen===watchGen){fellBack=true;status.textContent='Switching stream…';playBeraTs(gen,status,video)}};
+      playUrlInto(video,pick.url);
+      status.textContent='▶ '+(pick.label||curQuality+'p')+' · full playback';
+      return;
+    }
+  }catch(e){ if(gen!==watchGen)return; }
+  playBeraTs(gen,status,video);
+}
+function playBeraTs(gen,status,video){
   stopPlayers();
   const url='/api/stream?path='+encodeURIComponent(`/api/movies/play/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${curQuality}`);
-  let playing=false;
-  video.addEventListener('playing',()=>{playing=true},{once:true});
-  // If TS proxy has not produced a frame in 7s, switch to direct MP4.
-  setTimeout(async()=>{if(gen!==watchGen||playing)return;const st=await direct;if(gen===watchGen&&!playing&&st.length){status.textContent='Switching to fast stream…';playDirect(st,status,video)}},7000);
   if(window.mpegts&&mpegts.isSupported()){
-    mpegPlayer=mpegts.createPlayer({type:'mpegts',isLive:false,url},{enableWorker:true,enableStashBuffer:true,stashInitialSize:131072,lazyLoad:true,lazyLoadMaxDuration:60,autoCleanupSourceBuffer:true});
+    mpegPlayer=mpegts.createPlayer({type:'mpegts',isLive:false,url},{enableWorker:true,lazyLoad:false,autoCleanupSourceBuffer:true});
     mpegPlayer.attachMediaElement(video);
-    mpegPlayer.on(mpegts.Events.ERROR,async()=>{if(gen!==watchGen||playing)return;const st=await direct;if(gen===watchGen&&st.length)playDirect(st,status,video);else if(curQuality!=='360'){curQuality='360';watchTitle()}else status.innerHTML='Stream error. Tap <b>Reload stream</b>.'});
+    mpegPlayer.on(mpegts.Events.ERROR,()=>{if(gen===watchGen)status.innerHTML='Stream error. Tap <b>Reload stream</b>.'});
     mpegPlayer.load();video.play().catch(()=>{status.textContent='Tap play on the video to start.'});
   }else{video.src=url;video.play().catch(()=>{})}
 }
