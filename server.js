@@ -113,8 +113,7 @@ async function proxyBeraStream(req, res) {
   if (!BERA_API_KEY) return sendJson(res, 503, { success: false, error: "Premium key not configured on this server yet." });
   const isDownload = target.startsWith("/api/movies/download/");
   const headers = { "x-api-key": BERA_API_KEY };
-  // Play 502s upstream when Range is forwarded; download honours it (206).
-  if (isDownload && req.headers.range) headers.Range = req.headers.range;
+  if (req.headers.range) headers.Range = req.headers.range;
   try {
     const up = await fetch(BERA_API + target, { headers, method: req.method === "HEAD" ? "HEAD" : "GET" });
     const out = { "Cache-Control": "private, no-store", "Accept-Ranges": "bytes" };

@@ -392,7 +392,7 @@ async function watchTitle(){
     if(window.mpegts&&mpegts.isSupported()){
       mpegPlayer=mpegts.createPlayer({type:'mpegts',isLive:false,url},{enableWorker:true,lazyLoad:false,autoCleanupSourceBuffer:true});
       mpegPlayer.attachMediaElement(video);
-      mpegPlayer.on(mpegts.Events.ERROR,()=>{status.innerHTML='Stream error. Tap <b>Reload stream</b> or try 360p.'});
+      mpegPlayer.on(mpegts.Events.ERROR,()=>{if(curQuality!=='360'){curQuality='360';status.textContent='Retrying at 360p…';watchTitle()}else status.innerHTML='Stream error. Tap <b>Reload stream</b>.'});
       mpegPlayer.load();video.play().catch(()=>{status.textContent='Tap play on the video to start.'});
     }else{video.src=url;video.play().catch(()=>{})}
     return;
@@ -415,7 +415,7 @@ async function downloadTitle(){
   const box=document.getElementById('dlBox');
   if(cur.src==='bera'){
     const url='/api/stream?path='+encodeURIComponent(`/api/movies/download/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${curQuality}`);
-    box.innerHTML=`<div class="actions"><a class="btn small" href="${url}" target="_blank" rel="noopener">⬇ Download ${curQuality}p</a></div>`;
+    box.innerHTML=`<div class="actions"><a class="btn small" href="${url}" download>⬇ Download ${curQuality}p</a></div>`;
     return;
   }
   box.innerHTML='<p class="sub">Preparing download links…</p>';
