@@ -113,6 +113,29 @@ td img{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-ri
 .tabs{display:flex;gap:7px;overflow:auto;margin:14px 0;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:9px 15px;font-weight:800;cursor:pointer;font-size:13.5px}
 .tabs button.on{background:#fff;color:#0a1020;border-color:#fff}
+.scorehero{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;text-align:center;padding:20px 14px}
+.scorehero img{width:56px;height:56px;object-fit:contain;margin:0 auto 8px;display:block}
+.scorehero .tn{font-weight:900;font-size:16px;line-height:1.2}
+.scorehero .sc{font-size:38px;font-weight:900;letter-spacing:1px}
+.scorehero .st2{color:var(--mut);font-size:12.5px;font-weight:700;margin-top:4px}
+.formdots{display:flex;gap:4px;justify-content:center;margin-top:7px}
+.formdots i{width:19px;height:19px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-style:normal;font-weight:900;color:#fff}
+.formdots .W{background:#16a34a}.formdots .D{background:#64748b}.formdots .L{background:#dc2626}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:10px 14px;border-top:1px solid var(--line);font-size:13.5px}
+.kv span{color:var(--mut)}.kv b{text-align:right}
+.statrow{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--line);font-size:13.5px}
+.statrow .lab{text-align:center;color:var(--mut);font-weight:700}
+.statrow .hv{text-align:right;font-weight:900}.statrow .av{font-weight:900}
+.statbar{grid-column:1/-1;display:flex;height:6px;border-radius:99px;overflow:hidden;background:var(--rowh)}
+.statbar i{background:var(--red);display:block}.statbar u{background:#38bdf8;display:block;text-decoration:none}
+.evrow{display:grid;grid-template-columns:54px 30px minmax(0,1fr);gap:8px;align-items:start;padding:10px 14px;border-top:1px solid var(--line)}
+.evrow .min{font-weight:900;color:#fda4af}.evrow .ic{text-align:center;font-size:16px}
+.evrow.goal{background:rgba(229,9,20,.09)}
+.lu-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.lu-grid{grid-template-columns:1fr}}
+.plrow{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid var(--line);font-size:13.5px}
+.plrow .jn{width:26px;height:26px;border-radius:8px;background:var(--rowh);display:grid;place-items:center;font-weight:900;font-size:12px;flex:0 0 auto}
+.plrow .pos{margin-left:auto;color:var(--mut);font-size:11.5px;text-align:right}
 .apkbanner{margin:26px 0 6px;background:linear-gradient(120deg,#2a0a10,#101a2c 60%);border:1px solid rgba(229,9,20,.45);border-radius:18px;padding:22px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 .apkbanner h2{margin:0 0 5px;font-size:22px}.apkbanner p{margin:0;color:#c9d7e6;line-height:1.55;max-width:620px}
 .apkbanner .btn{margin-left:auto}
@@ -757,6 +780,106 @@ async function viewStandings(){
     }catch(e2){document.getElementById('v').innerHTML=`<div class="empty"><b>Standings unavailable</b>${esc(e2.message)}</div>`}
   }
 }
+// ---------- Match centre renderers (no raw JSON, ever) ----------
+const formDots=f=>f?`<div class="formdots">${String(f).split('').map(c=>`<i class="${esc(c)}">${esc(c)}</i>`).join('')}</div>`:'';
+function matchHero(d){
+  const m=d.match||d;if(!m||!m.home||!m.away)return '';
+  const st=m.status||{};
+  const when=m.date?new Date(m.date):null;
+  const whenTxt=when&&!isNaN(when)?when.toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  const score=(m.home.score==null&&m.away.score==null)?'v':`${m.home.score??0} - ${m.away.score??0}`;
+  const state=m.live?`🔴 LIVE ${esc(st.clock||m.minute||'')}`:m.finished?'Full time':esc(whenTxt);
+  const venue=d.venue||m.venue;
+  const bc=(d.broadcasts&&d.broadcasts.length?d.broadcasts:m.broadcasts)||[];
+  return `<section class="group"><div class="scorehero">
+    <div>${m.home.logo?`<img src="${esc(m.home.logo)}" alt="">`:''}<div class="tn">${esc(m.home.name||'')}</div>${formDots(m.home.form)}</div>
+    <div><div class="sc">${esc(score)}</div><div class="st2">${state}</div><div class="st2">${esc(m.league||'')}</div></div>
+    <div>${m.away.logo?`<img src="${esc(m.away.logo)}" alt="">`:''}<div class="tn">${esc(m.away.name||'')}</div>${formDots(m.away.form)}</div>
+  </div>
+  ${venue?.name?`<div class="kv"><span>🏟 Venue</span><b>${esc(venue.name)}${venue.city?', '+esc(venue.city):''}</b></div>`:''}
+  ${whenTxt?`<div class="kv"><span>🕐 Kick-off</span><b>${esc(whenTxt)}</b></div>`:''}
+  ${bc.length?`<div class="kv"><span>📺 Broadcast</span><b>${esc(bc.join(', '))}</b></div>`:''}
+  ${d.attendance?`<div class="kv"><span>👥 Attendance</span><b>${esc(Number(d.attendance).toLocaleString())}</b></div>`:''}
+  </section>`;
+}
+const EV_ICONS=[[/goal/i,'⚽'],[/yellow/i,'🟨'],[/red card/i,'🟥'],[/substitution/i,'🔁'],[/penalty/i,'🎯'],[/kickoff/i,'▶️'],[/halftime|half time/i,'⏸️'],[/fulltime|full time|end/i,'🏁'],[/var/i,'📺'],[/injury|delay/i,'🩹'],[/offside/i,'🚩'],[/corner/i,'⛳'],[/foul/i,'⚠️']];
+function renderEvents(events){
+  const list=(events||[]).filter(e=>e&&(e.text||e.type));
+  if(!list.length)return '<div class="empty"><b>No events yet</b>Goals, cards and substitutions appear here once the match is under way.</div>';
+  return `<section class="group"><div class="ghead">Match events<span class="cnt">${list.length}</span></div>
+  ${list.map(e=>{const ic=(EV_ICONS.find(([r])=>r.test(e.type||''))||[])[1]||'•';
+    return `<div class="evrow ${e.scoring?'goal':''}"><div class="min">${esc(e.minute||'')}</div><div class="ic">${ic}</div>
+    <div><b>${esc(e.type||'Event')}</b>${e.team?` <span class="meta">· ${esc(e.team)}</span>`:''}
+    ${e.text?`<div class="meta" style="margin-top:2px">${esc(e.text)}</div>`:''}</div></div>`}).join('')}</section>`;
+}
+function renderLineups(lineups){
+  const sides=(lineups||[]).filter(l=>l&&(l.players||[]).length);
+  if(!sides.length)return '<div class="empty"><b>Lineups not out yet</b>Team sheets usually land about an hour before kick-off.</div>';
+  const side=l=>{
+    const starters=l.players.filter(p=>p.starter),bench=l.players.filter(p=>!p.starter);
+    const row=p=>`<div class="plrow"><span class="jn">${esc(p.jersey||'–')}</span><b>${esc(p.name||'')}</b>${p.subbedOut?' <span title="Subbed off">⬇</span>':''}${p.subbedIn?' <span title="Subbed on">⬆</span>':''}<span class="pos">${esc(p.position||'')}</span></div>`;
+    return `<section class="group"><div class="ghead">${l.team?.logo?`<img src="${esc(l.team.logo)}" style="width:20px;height:20px;object-fit:contain;vertical-align:-4px"> `:''}${esc(l.team?.name||'Team')}${l.formation?`<span class="cnt">${esc(l.formation)}</span>`:''}</div>
+    ${starters.map(row).join('')}
+    ${bench.length?`<div class="ghead" style="font-size:12px">Substitutes</div>${bench.map(row).join('')}`:''}</section>`;
+  };
+  return `<div class="lu-grid">${sides.map(side).join('')}</div>`;
+}
+const STAT_LABELS={possessionPct:'Possession %',totalShots:'Shots',shotsOnTarget:'Shots on target',wonCorners:'Corners',foulsCommitted:'Fouls',offsides:'Offsides',yellowCards:'Yellow cards',redCards:'Red cards',saves:'Saves',accuratePasses:'Accurate passes',totalPasses:'Passes',passPct:'Pass accuracy',accurateCrosses:'Accurate crosses',totalCrosses:'Crosses',totalLongBalls:'Long balls',accurateLongBalls:'Accurate long balls',blockedShots:'Blocked shots',effectiveTackles:'Tackles won',totalTackles:'Tackles',interceptions:'Interceptions',effectiveClearance:'Clearances',totalClearance:'Total clearances',goalDifference:'Goal difference',totalGoals:'Goals (season)',goalAssists:'Assists (season)',goalsConceded:'Goals conceded (season)',penaltyKickGoals:'Penalty goals',penaltyKickShots:'Penalties'};
+const STAT_ORDER=['possessionPct','totalShots','shotsOnTarget','wonCorners','offsides','foulsCommitted','yellowCards','redCards','saves','accuratePasses','totalPasses','passPct','totalCrosses','accurateCrosses','totalLongBalls','accurateLongBalls','blockedShots','totalTackles','effectiveTackles','interceptions','effectiveClearance','totalGoals','goalAssists','goalsConceded','goalDifference'];
+function statVal(k,v){
+  if(v==null||v==='')return '–';
+  if(/Pct$/.test(k)&&k!=='possessionPct'){const n=Number(v);return isNaN(n)?esc(v):Math.round(n<=1?n*100:n)+'%'}
+  return esc(v);
+}
+function renderStats(stats){
+  const sides=(stats||[]).filter(s=>s&&s.statistics&&Object.keys(s.statistics).length);
+  if(sides.length<2)return '<div class="empty"><b>Stats not available yet</b>Match statistics appear once the game is under way.</div>';
+  const [a,b]=sides;
+  const keys=STAT_ORDER.filter(k=>k in a.statistics||k in b.statistics);
+  const extra=Object.keys(a.statistics).filter(k=>!keys.includes(k)&&!/Pct$/.test(k));
+  const row=k=>{
+    const av=parseFloat(a.statistics[k]),bv=parseFloat(b.statistics[k]);
+    const tot=(isNaN(av)?0:av)+(isNaN(bv)?0:bv);
+    const ap=tot>0?Math.round((av/tot)*100):50;
+    return `<div class="statrow"><div class="hv">${statVal(k,a.statistics[k])}</div><div class="lab">${esc(STAT_LABELS[k]||k.replace(/([A-Z])/g,' $1'))}</div><div class="av">${statVal(k,b.statistics[k])}</div>
+    <div class="statbar"><i style="width:${ap}%"></i><u style="width:${100-ap}%"></u></div></div>`;
+  };
+  return `<section class="group"><div class="ghead"><span>${esc(a.team?.name||'Home')}</span><span class="cnt">vs</span><span>${esc(b.team?.name||'Away')}</span></div>
+  ${[...keys,...extra].map(row).join('')}</section>`;
+}
+function renderLastFive(lastFive){
+  const sides=(lastFive||[]).filter(s=>s&&(s.events||[]).length);
+  if(!sides.length)return '';
+  return `<div class="lu-grid">${sides.map(s=>`<section class="group"><div class="ghead">${esc(s.team||'Team')} · last ${s.events.length}</div>
+  ${s.events.map(e=>`<div class="kv"><span>${e.date?esc(new Date(e.date).toLocaleDateString([],{day:'numeric',month:'short'})):''} vs ${esc(e.opponent||'')}</span><b><i class="formdots" style="display:inline-flex;margin:0 6px 0 0;vertical-align:-5px"><i class="${esc(e.result||'')}">${esc(e.result||'')}</i></i>${esc(e.score||'')}</b></div>`).join('')}
+  </section>`).join('')}</div>`;
+}
+function renderH2H(d){
+  const list=d.headToHead||d.h2h||[];
+  let html='';
+  if(list.length){
+    html+=`<section class="group"><div class="ghead">Previous meetings<span class="cnt">${list.length}</span></div>
+    ${list.map(g=>{
+      const home=g.home?.name||g.homeTeam||g.home||'',away=g.away?.name||g.awayTeam||g.away||'';
+      const score=g.score||((g.home?.score??g.homeScore)!=null?`${g.home?.score??g.homeScore} - ${g.away?.score??g.awayScore}`:'');
+      return `<div class="kv"><span>${g.date?esc(new Date(g.date).toLocaleDateString([],{day:'numeric',month:'short',year:'numeric'}))+' · ':''}${esc(home)} v ${esc(away)}</span><b>${esc(score)}</b></div>`;
+    }).join('')}</section>`;
+  }
+  html+=renderLastFive(d.lastFive);
+  if(!html)html='<div class="empty"><b>No head-to-head history</b>These teams have no recent meetings on record. Recent form appears here when available.</div>';
+  return html;
+}
+function renderOverview(d){
+  let html=matchHero(d);
+  const goals=(d.events||[]).filter(e=>e.scoring);
+  if(goals.length)html+=`<section class="group"><div class="ghead">⚽ Goals<span class="cnt">${goals.length}</span></div>
+    ${goals.map(e=>`<div class="evrow goal"><div class="min">${esc(e.minute||'')}</div><div class="ic">⚽</div>
+    <div><b>${esc((e.players||[])[0]||e.team||'Goal')}</b>${e.team?` <span class="meta">· ${esc(e.team)}</span>`:''}</div></div>`).join('')}</section>`;
+  if((d.stats||[]).length>=2)html+=renderStats(d.stats);
+  html+=renderLastFive(d.lastFive);
+  if(!html)html='<div class="empty"><b>Match centre</b>Details appear closer to kick-off.</div>';
+  return html;
+}
 async function viewMatch(id,params){
   heroEl.innerHTML='';
   const home=params.get('home')||'',away=params.get('away')||'',isLegacy=params.get('legacy')==='1';
@@ -780,16 +903,24 @@ window.matchTab=async(tab,btn)=>{
     }else{
       d=await bera(tab==='overview'?`/api/sports/match/${id}?league=${league}`:`/api/sports/match/${id}/${tab}?league=${league}`,30000);
     }
-    if(tab==='events'&&Array.isArray(d.events)&&d.events.length){
-      v.innerHTML=`<section class="group"><div class="ghead">Events<span class="cnt">${d.events.length}</span></div>
-      ${d.events.map(e=>`<div class="mrow" style="grid-template-columns:58px minmax(0,1fr);cursor:default">
-      <div class="st">${esc(e.minute||e.clock||e.time||'')}</div>
-      <div><b>${esc(e.player||e.text||e.description||e.type||'Event')}</b><div class="meta">${esc(e.type||'')} ${esc(e.team||'')}</div></div></div>`).join('')}</section>`;
-    }else if(tab==='overview'&&(d.match?.home||d.home)){
-      const m=d.match||d;
-      v.innerHTML=groupedMatches([{...m,legacy:isLegacy}])+`<pre>${esc(JSON.stringify(d,null,2).slice(0,4000))}</pre>`;
-    }else{
-      v.innerHTML=`<pre>${esc(JSON.stringify(d,null,2).slice(0,7000))}</pre>`;
+    // Legacy catalogue shapes differ; normalise into the Bera shapes.
+    if(isLegacy&&d&&!d.match){
+      d={match:d.match||d,events:d.events||d.timeline||[],lineups:d.lineups||d.lineup||[],
+        stats:d.stats||d.statistics||[],headToHead:d.headToHead||d.h2h||[],lastFive:d.lastFive||[],
+        venue:d.venue,broadcasts:d.broadcasts};
+      if(Array.isArray(d.lineups)&&d.lineups.length&&!d.lineups[0].players)
+        d.lineups=d.lineups.map(l=>({team:{name:l.team?.name||l.team||''},formation:l.formation,players:l.players||l.starting||[]}));
+    }
+    if(tab==='overview')v.innerHTML=renderOverview(d);
+    else if(tab==='events')v.innerHTML=matchHero(d)+renderEvents(d.events);
+    else if(tab==='lineups')v.innerHTML=matchHero(d)+renderLineups(d.lineups);
+    else if(tab==='stats')v.innerHTML=matchHero(d)+renderStats(d.stats);
+    else if(tab==='h2h'){
+      // H2H endpoint has no lastFive; borrow it from overview when missing.
+      if(!(d.lastFive||[]).length&&!isLegacy){
+        try{const ov=await bera(`/api/sports/match/${id}?league=${league}`,300000);d={...d,lastFive:ov.lastFive||[]}}catch(e){}
+      }
+      v.innerHTML=matchHero(d)+renderH2H(d);
     }
   }catch(e){v.innerHTML=`<div class="empty"><b>Unavailable</b>${esc(e.message)}<br>Data appears closer to kick-off.</div>`}
 };
