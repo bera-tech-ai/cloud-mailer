@@ -270,7 +270,7 @@ function playUrlInto(video,url,onFatal,ref){
   if(v.readyState>=2)tryPlay();else v.addEventListener('canplay',tryPlay,{once:true});
   // No frame within 15s = dead stream: let caller fall back.
   const t0=v.currentTime;
-  setTimeout(()=>{if(document.body.contains(v)&&v.currentTime<=t0&&v.readyState<3)fatal()},15000);
+  setTimeout(()=>{if(document.body.contains(v)&&v.currentTime<=t0&&v.readyState<3)fatal()},25000);
 }
 const viaProxy=url=>/(hakunaymatata|aoneroom)\.com/i.test(url||'')?'/proxy?url='+encodeURIComponent(url):url;
 
@@ -510,7 +510,7 @@ function matchRow(m){
   ${st}<div class="team home ${ft&&hs<as?'lose':''}"><span>${esc(hn)}</span>${logoImg(h,hn)}</div>
   <div class="score ${live?'live':hs==null?'pre':''}">${hs==null?'v':hs+' - '+as}</div>
   <div class="team ${ft&&as<hs?'lose':''}">${logoImg(a,an)}<span>${esc(an)}</span></div>
-  <button class="watch" title="Watch" onclick="event.stopPropagation();location.hash='#/watch/${m.id}?home=${encodeURIComponent(hn)}&away=${encodeURIComponent(an)}${m.legacy?'&legacy=1':''}'">▶</button></div>`;
+  ${live?`<button class="watch" title="Watch live" onclick="event.stopPropagation();location.hash='#/watch/${m.id}?home=${encodeURIComponent(hn)}&away=${encodeURIComponent(an)}&league=${encodeURIComponent(m.league||'')}&date=${encodeURIComponent(m.date||'')}${m.legacy?'&legacy=1':''}'">▶</button>`:''}</div>`;
 }
 function matchVisible(m){
   if(sportLiveOnly&&!m.live)return false;
@@ -928,22 +928,35 @@ window.matchTab=async(tab,btn)=>{
 async function viewWatch(id,params){
   heroEl.innerHTML='';
   const home=params.get('home')||'',away=params.get('away')||'';
+  const leagueParam=params.get('league')||'',dateParam=params.get('date')||'';
   app.innerHTML=`<button class="btn ghost small" onclick="history.back()">← Back</button>
   <h1 class="page">▶ ${esc(home&&away?home+' v '+away:'Watch live')}</h1>
-  <p class="sub">Match streams appear at kick-off. Live channels are always on.</p><div id="v">${skelRows(3)}</div>`;
-  const [a,b,c]=await Promise.allSettled([
-    bera(`/api/sports/match/${id}/streams?home=${encodeURIComponent(home)}&away=${encodeURIComponent(away)}`,20000),
-    bera('/api/sports/streams/'+id,20000),
-    bera('/api/sports/streams',20000)]);
-  const streams=[...(a.value?.streams||[]),...(b.value?.streams||[])].filter(s=>s&&(s.url||s.stream)&&!s.drm);
-  const league=a.value?.event?.league||params.get('league')||'';
-  const chan=[...(a.value?.channelStreams||[]),...(b.value?.channelStreams||[]),...(c.value?.channelStreams||[])];
+  <p class="sub">Live match stream first. Live TV channels are only an optional extra if no match feed exists.</p><div id="v">${skelRows(3)}</div>`;
   const v=document.getElementById('v');
-  const fallback=async(note)=>{
+  const q=`home=${encodeURIComponent(home)}&away=${encodeURIComponent(away)}&date=${encodeURIComponent(dateParam)}`;
+  // Match feed lookup is flaky upstream: retry fresh (no cache) before
+  // ever showing channels. Never autoplay a channel for a match.
+  let streams=[],chan=[],league=leagueParam;
+  for(let attempt=0;attempt<3&&!streams.length;attempt++){
+    if(attempt)await new Promise(r=>setTimeout(r,2500));
+    const [a,b]=await Promise.allSettled([
+      bera(`/api/sports/match/${id}/streams?${q}`,attempt?0:5000),
+      bera('/api/sports/streams/'+id,attempt?0:5000)]);
+    const seen=new Set();
+    streams=[...(a.value?.streams||[]),...(b.value?.streams||[])]
+      .filter(s=>{const u=s&&(s.url||s.stream);if(!u||s.drm||seen.has(u))return false;seen.add(u);return true})
+      .sort((x,y)=>(y.alive===true)-(x.alive===true));
+    league=a.value?.event?.league||league;
+    chan=[...(a.value?.channelStreams||[]),...(b.value?.channelStreams||[])];
+    if(streams.some(s=>s.alive===true))break;
+    if(attempt<2&&streams.length&&!streams.some(s=>s.alive===true))streams=[];
+  }
+  const noFeed=async(note)=>{
     const chans=chan.length?chan:await leagueFallbackChannels(league);
-    v.innerHTML=`<div class="empty"><b>${esc(note)}</b>Playing a live sports channel meanwhile — match streams appear at kick-off and are never guaranteed for a specific match.</div>
-    <div id="chanbox" style="margin-top:14px"></div>`;
-    renderChannelCards(document.getElementById('chanbox'),chans,{autoplay:true});
+    v.innerHTML=`<div class="empty"><b>${esc(note)}</b>No live feed found for this match right now. The channels below are Live TV — <b>not this match</b> — tap one only if you want a channel meanwhile.</div>
+    <div class="actions" style="margin:12px 0"><button class="btn" onclick="location.reload()">↻ Retry match stream</button></div>
+    <h2 class="section">Optional Live TV channels</h2><div id="chanbox"></div>`;
+    renderChannelCards(document.getElementById('chanbox'),chans);
   };
   if(streams.length){
     v.innerHTML=`<section class="playerwrap"><video id="video" controls autoplay playsinline></video>
@@ -955,13 +968,13 @@ async function viewWatch(id,params){
       document.querySelectorAll('#streamtabs button').forEach((b,j)=>b.classList.toggle('on',j===i));
       playUrlInto('video',streams[i].url||streams[i].stream,()=>{
         if(idx+1<streams.length)tryStream(idx+1);
-        else fallback('Match stream unavailable');
+        else noFeed('Match stream unavailable');
       },streams[i].headers?.Referer||streams[i].headers?.referer||'');
     };
     document.querySelectorAll('#streamtabs button').forEach(b=>b.onclick=()=>tryStream(Number(b.dataset.streamIdx)));
     tryStream(0);
   }else{
-    await fallback('Stream not live yet');
+    await noFeed('Stream not live yet');
   }
 }
 const KENYAN_FALLBACK=[
