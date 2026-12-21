@@ -62,13 +62,21 @@ async function apiCall(path, { method = "GET", body = null, token = null } = {})
 }
 
 // --- /api/v1/* proxy: server key injected, browser never sees it ---
+const v1Cache = new Map(); // playback lookups are slow upstream (~14s cold); cache 30min
 async function proxyV1(req, res) {
   if (!CX_API_KEY) return sendJson(res, 503, { success: false, code: 503, message: "API key is not configured on this server yet." });
   const target = API_BASE + req.url.replace(/^\/api\/v1/, "/api/v1");
+  const cacheable = req.url.includes("/movies/playback");
+  const hit = cacheable && v1Cache.get(target);
+  if (hit && Date.now() - hit.t < 1800000) {
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "private, max-age=600", "x-playback-cache": "hit" });
+    return res.end(hit.text);
+  }
   try {
     const up = await fetch(target, { headers: { "x-api-key": CX_API_KEY, Accept: "application/json" } });
     const text = await up.text();
-    res.writeHead(up.status, { "Content-Type": up.headers.get("content-type") || "application/json", "Cache-Control": "no-store" });
+    if (cacheable && up.ok) { v1Cache.set(target, { t: Date.now(), text }); if (v1Cache.size > 200) v1Cache.delete(v1Cache.keys().next().value); }
+    res.writeHead(up.status, { "Content-Type": up.headers.get("content-type") || "application/json", "Cache-Control": cacheable && up.ok ? "private, max-age=600" : "no-store" });
     res.end(text);
   } catch (e) {
     sendJson(res, 502, { success: false, code: 502, message: "The API did not answer. Please try again." });

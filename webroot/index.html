@@ -313,7 +313,7 @@ window.movieSearch=async()=>{
   box.innerHTML=`<section class="section"><h2>Results for “${esc(q)}”<span class="cnt">${items.length}</span></h2>
   ${items.length?`<div class="grid">${items.map(movieCard).join('')}</div>`:'<div class="empty"><b>Nothing found</b>Try another title.</div>'}</section>`;
 };
-let cur=null,curSeason=1,curEpisode=1,curQuality='360',legacyStreams=[];
+let cur=null,curSeason=1,curEpisode=1,curQuality='360',legacyStreams=[],legacyKey='',legacyPromise=null,watchGen=0;
 async function viewTitle(id){
   heroEl.innerHTML='';app.innerHTML=skelCards;
   let subject,seasons=[],cast=[],src='bera',trailer='';
@@ -327,7 +327,7 @@ async function viewTitle(id){
     seasons=(d.seasons||[]).map(s=>({season:s.season??1,max:s.maxEpisode||s.episodeCount||(s.episodes?s.episodes.length:1)}));
     cast=d.cast||[];
   }
-  cur={...subject,src};curSeason=seasons[0]?.season||1;curEpisode=1;legacyStreams=[];
+  cur={...subject,src};curSeason=seasons[0]?.season||1;curEpisode=1;legacyStreams=[];legacyKey='';legacyPromise=null;
   const isTv=subject.isSeries||seasons.length>0;
   app.innerHTML=`<button class="btn ghost small" onclick="history.back()">← Back</button>
   <section class="detail"><img class="poster" src="${esc(subject.cover)}" alt="${esc(subject.title)}">
@@ -354,11 +354,11 @@ async function viewTitle(id){
     const box=document.getElementById('eps');if(!box)return;
     const s=seasons.find(x=>x.season===curSeason)||seasons[0];
     box.innerHTML=Array.from({length:s?.max||1},(_,i)=>`<button data-ep="${i+1}" class="${curEpisode===i+1?'on':''}">E${i+1}</button>`).join('');
-    box.querySelectorAll('button').forEach(b=>b.onclick=()=>{curEpisode=+b.dataset.ep;renderEps();routeInfo();
+    box.querySelectorAll('button').forEach(b=>b.onclick=()=>{curEpisode=+b.dataset.ep;renderEps();routeInfo();prefetchPlayback();
       if(!document.getElementById('playerWrap').hidden)watchTitle();});
   };
   const seasonSel=document.getElementById('seasonSel');
-  if(seasonSel)seasonSel.onchange=()=>{curSeason=+seasonSel.value;curEpisode=1;renderEps();routeInfo()};
+  if(seasonSel)seasonSel.onchange=()=>{curSeason=+seasonSel.value;curEpisode=1;renderEps();routeInfo();prefetchPlayback()};
   const qSel=document.getElementById('qualitySel');qSel.value=curQuality;
   qSel.onchange=()=>{curQuality=qSel.value;routeInfo()};
   document.getElementById('watchBtn').onclick=watchTitle;
@@ -366,7 +366,7 @@ async function viewTitle(id){
   document.getElementById('dlBtn').onclick=downloadTitle;
   const tb=document.getElementById('trailerBtn');
   if(tb)tb.onclick=()=>{showPlayer('Trailer');playUrlInto('video',viaProxy(trailer))};
-  renderEps();routeInfo();
+  renderEps();routeInfo();prefetchPlayback();
 }
 function showPlayer(status){
   const wrap=document.getElementById('playerWrap');wrap.hidden=false;
@@ -374,42 +374,55 @@ function showPlayer(status){
   wrap.scrollIntoView({behavior:'smooth',block:'center'});
 }
 async function legacyPlayback(){
-  if(legacyStreams.length)return legacyStreams;
+  const key=cur.id+'|'+curSeason+'|'+curEpisode;
+  if(legacyKey===key&&legacyStreams.length)return legacyStreams;
+  if(legacyKey===key&&legacyPromise)return legacyPromise;
+  legacyKey=key;legacyStreams=[];
   const q=new URLSearchParams({subjectId:cur.id,detailPath:cur.detailPath||'',season:curSeason,episode:curEpisode});
-  const d=await legacy('/api/v1/movies/playback?'+q,0);
-  legacyStreams=d.streams||[];
-  return legacyStreams;
+  legacyPromise=legacy('/api/v1/movies/playback?'+q,0).then(d=>{legacyStreams=d.streams||[];return legacyStreams}).catch(e=>{legacyPromise=null;throw e});
+  return legacyPromise;
+}
+function prefetchPlayback(){ if(cur&&cur.detailPath) legacyPlayback().catch(()=>{}); }
+function playDirect(streams,status,video){
+  const pick=streams.find(s=>String(s.resolution)===curQuality)||streams[0];
+  if(!pick||!pick.url)return false;
+  let triedProxy=false;
+  video.onerror=()=>{if(!triedProxy){triedProxy=true;status.textContent='Retrying via Cinemax proxy…';playUrlInto(video,viaProxy(pick.url))}};
+  playUrlInto(video,pick.url);
+  status.textContent='▶ '+(pick.label||curQuality+'p')+' · full playback';
+  return true;
 }
 async function watchTitle(){
-  showPlayer('Connecting to stream… first load can take a few seconds');
+  const gen=++watchGen;
+  showPlayer('Connecting to stream…');
   const status=document.getElementById('playStatus');
   const video=document.getElementById('video');
   video.onplaying=()=>{status.textContent='▶ Playing '+cur.title+(cur.isSeries?` S${curSeason} E${curEpisode}`:'')+' · full playback'};
-  video.onwaiting=()=>{status.textContent='Buffering…'};
-  if(cur.src==='bera'){
-    stopPlayers();
-    const url='/api/stream?path='+encodeURIComponent(`/api/movies/play/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${curQuality}`);
-    if(window.mpegts&&mpegts.isSupported()){
-      mpegPlayer=mpegts.createPlayer({type:'mpegts',isLive:false,url},{enableWorker:true,lazyLoad:false,autoCleanupSourceBuffer:true});
-      mpegPlayer.attachMediaElement(video);
-      mpegPlayer.on(mpegts.Events.ERROR,()=>{if(curQuality!=='360'){curQuality='360';status.textContent='Retrying at 360p…';watchTitle()}else status.innerHTML='Stream error. Tap <b>Reload stream</b>.'});
-      mpegPlayer.load();video.play().catch(()=>{status.textContent='Tap play on the video to start.'});
-    }else{video.src=url;video.play().catch(()=>{})}
-    return;
+  video.onwaiting=()=>{if(video.currentTime>0)status.textContent='Buffering…'};
+  // Fast path (pre-database behaviour): direct MP4 from viewer's own
+  // connection, prefetched on title open. Bera API TS proxy is fallback.
+  const direct=legacyPlayback().catch(()=>[]);
+  const quick=await Promise.race([direct,new Promise(r=>setTimeout(()=>r(null),2500))]);
+  if(gen!==watchGen)return;
+  if(quick&&quick.length&&playDirect(quick,status,video))return;
+  if(cur.src!=='bera'){
+    const streams=quick||await direct;
+    if(gen!==watchGen)return;
+    if(streams.length&&playDirect(streams,status,video))return;
+    status.innerHTML='⚠ No stream returned yet. <b>Tap Reload stream to retry.</b>';return;
   }
-  try{
-    const streams=await legacyPlayback();
-    if(!streams.length)throw new Error('No stream returned for this title yet.');
-    const pick=streams.find(s=>String(s.resolution)===curQuality)||streams[streams.length-1];
-    curQuality=String(pick.resolution||curQuality);
-    const qSel=document.getElementById('qualitySel');if(qSel)qSel.value=curQuality;
-    // Direct from the viewer's connection first (provider CDN rate-limits
-    // datacenter IPs); same-origin proxy as fallback.
-    let triedProxy=false;
-    video.onerror=()=>{if(!triedProxy){triedProxy=true;status.textContent='Retrying via Cinemax proxy…';playUrlInto(video,viaProxy(pick.url))}};
-    playUrlInto(video,pick.url);
-    status.textContent='▶ '+(pick.label||curQuality+'p')+' · full playback';
-  }catch(e){status.innerHTML='⚠ '+esc(e.message)+' <b>Tap Reload stream to retry.</b>'}
+  stopPlayers();
+  const url='/api/stream?path='+encodeURIComponent(`/api/movies/play/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${curQuality}`);
+  let playing=false;
+  video.addEventListener('playing',()=>{playing=true},{once:true});
+  // If TS proxy has not produced a frame in 7s, switch to direct MP4.
+  setTimeout(async()=>{if(gen!==watchGen||playing)return;const st=await direct;if(gen===watchGen&&!playing&&st.length){status.textContent='Switching to fast stream…';playDirect(st,status,video)}},7000);
+  if(window.mpegts&&mpegts.isSupported()){
+    mpegPlayer=mpegts.createPlayer({type:'mpegts',isLive:false,url},{enableWorker:true,enableStashBuffer:true,stashInitialSize:131072,lazyLoad:true,lazyLoadMaxDuration:60,autoCleanupSourceBuffer:true});
+    mpegPlayer.attachMediaElement(video);
+    mpegPlayer.on(mpegts.Events.ERROR,async()=>{if(gen!==watchGen||playing)return;const st=await direct;if(gen===watchGen&&st.length)playDirect(st,status,video);else if(curQuality!=='360'){curQuality='360';watchTitle()}else status.innerHTML='Stream error. Tap <b>Reload stream</b>.'});
+    mpegPlayer.load();video.play().catch(()=>{status.textContent='Tap play on the video to start.'});
+  }else{video.src=url;video.play().catch(()=>{})}
 }
 async function downloadTitle(){
   const box=document.getElementById('dlBox');
