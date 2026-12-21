@@ -391,7 +391,7 @@ async function downloadTitle(){
 }
 
 // ---------- Sports ----------
-let sportDate=new Date().toLocaleDateString('en-CA'),sportLeague='all',leaguesCache=null;
+let sportDate=new Date().toLocaleDateString('en-CA'),sportLeague='all',sportTab='matches',sportCountry='all',leaguesCache=null,countriesCache=null;
 const todayISO=(off=0)=>{const d=new Date();d.setDate(d.getDate()+off);return d.toLocaleDateString('en-CA')};
 const fmtTime=iso=>{if(!iso)return'';const d=new Date(iso);return isNaN(d)?'':d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
 const fmtDay=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})};
@@ -464,22 +464,51 @@ function datePills(){
 }
 window.setSportDate=iso=>{if(iso){sportDate=iso;viewSports()}};
 window.setSportLeague=s=>{sportLeague=s;viewSports()};
+window.setSportTab=t=>{sportTab=t;viewSports()};
+window.setSportCountry=c=>{sportCountry=c;sportLeague='all';viewSports()};
+async function getCountries(){if(countriesCache)return countriesCache;
+ try{countriesCache=(await bera('/api/sports/countries',3600000)).countries||[]}catch(e){countriesCache=[]}return countriesCache}
+function sportTabs(){return `<div class="pills">${[['matches','⚽ Matches'],['news','📰 News'],['highlights','🎬 Highlights'],['replays','⏪ Replays']].map(([t,l])=>`<button class="pill ${sportTab===t?'on':''}" onclick="setSportTab('${t}')">${l}</button>`).join('')}</div>`}
+async function sportMedia(tab){
+ const lg=sportLeague!=='all'?'?league='+encodeURIComponent(sportLeague):'';
+ const d=await bera(`/api/sports/${tab}${lg}`,120000);
+ if(tab==='news'){const items=d.articles||d.news||d.items||[];
+  if(!items.length)return '<div class="empty"><b>No news</b>Try another league.</div>';
+  return items.map(a=>`<a class="group" style="display:flex;gap:12px;padding:12px;text-decoration:none;color:inherit" href="${esc(a.url||a.link||'#')}" target="_blank" rel="noopener">
+   ${a.image?`<img src="${esc(a.image)}" loading="lazy" style="width:110px;height:74px;object-fit:cover;border-radius:10px">`:''}
+   <span><b>${esc(a.title||'')}</b><div class="meta">${esc((a.summary||a.description||'').slice(0,140))}</div>
+   <div class="meta">${esc(a.publisher||a.source||'')} ${a.published?'· '+fmtDay(a.published):''}</div></span></a>`).join('')}
+ const items=d.videos||d.highlights||d.replays||d.items||[];
+ if(!items.length)return `<div class="empty"><b>No ${tab}</b>Try another league.</div>`;
+ return items.map(v=>{const id=v.videoId||v.id||'';return `<section class="group" style="padding:12px">
+  <div id="vid-${esc(id)}" onclick="this.innerHTML='<iframe src=\'https://www.youtube.com/embed/${esc(id)}?autoplay=1\' style=\'width:100%;aspect-ratio:16/9;border:0;border-radius:12px\' allowfullscreen allow=\'autoplay;encrypted-media\'></iframe>'" style="cursor:pointer;position:relative">
+  <img src="${esc(v.thumbnail||('https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'))}" loading="lazy" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px">
+  <span style="position:absolute;inset:0;display:grid;place-items:center;font-size:44px;text-shadow:0 2px 12px #000">▶</span>
+  ${v.duration?`<span style="position:absolute;right:8px;bottom:8px;background:#000a;padding:2px 7px;border-radius:6px">${esc(v.duration)}</span>`:''}</div>
+  <b>${esc(v.title||'')}</b><div class="meta">${esc(v.channel||'')}</div></section>`}).join('')}
 async function viewSports(){
   heroEl.innerHTML='';
-  app.innerHTML=`<h1 class="page">⚽ Sports</h1><p class="sub">Live scores, fixtures, results, standings and match streams.</p>
-  ${datePills()}<div id="lgpills"></div><div id="v">${skelRows(6)}</div>`;
-  const leagues=await getLeagues();
+  app.innerHTML=`<h1 class="page">⚽ Sports</h1><p class="sub">Live scores, fixtures, results, standings, news, highlights, replays and match streams.</p>
+  ${sportTabs()}${sportTab==='matches'?datePills():''}<div id="ctrypills"></div><div id="lgpills"></div><div id="v">${skelRows(6)}</div>`;
+  const [leagues,countries]=await Promise.all([getLeagues(),getCountries()]);
+  const cEl=document.getElementById('ctrypills');
+  if(cEl&&countries.length)cEl.innerHTML=`<div class="pills">
+    <button class="pill ${sportCountry==='all'?'on':''}" onclick="setSportCountry('all')">🌍 All countries</button>
+    ${countries.map(c=>`<button class="pill ${sportCountry===c.code?'on':''}" onclick="setSportCountry('${esc(c.code)}')">${esc(c.flag||'')} ${esc(c.name)}</button>`).join('')}</div>`;
+  const shown=sportCountry==='all'?leagues:leagues.filter(l=>l.country===sportCountry||l.countryCode===sportCountry);
   document.getElementById('lgpills').innerHTML=`<div class="pills">
-    <button class="pill ${sportLeague==='all'?'on':''}" onclick="setSportLeague('all')">🌍 All leagues</button>
-    ${leagues.slice(0,33).map(l=>`<button class="pill ${sportLeague===l.slug?'on':''}" onclick="setSportLeague('${esc(l.slug)}')">${esc(l.name)}</button>`).join('')}
+    <button class="pill ${sportLeague==='all'?'on':''}" onclick="setSportLeague('all')">All leagues</button>
+    ${shown.map(l=>`<button class="pill ${sportLeague===l.slug?'on':''}" onclick="setSportLeague('${esc(l.slug)}')">${esc(l.name)}</button>`).join('')}
     <button class="pill" onclick="location.hash='#/standings'">🏆 Standings</button>
     <button class="pill" onclick="location.hash='#/live'">📺 Sports TV</button></div>`;
   try{
+    if(sportTab!=='matches'){
+      document.getElementById('v').innerHTML=await sportMedia(sportTab)+apkBanner;return}
     const d=await sportsData();
     document.getElementById('v').innerHTML=
       `<p class="sub">${d.matches.length} matches · ${d.liveCount} live · ${fmtDay(sportDate)}</p>`+
       groupedMatches(d.matches)+apkBanner;
-  }catch(e){document.getElementById('v').innerHTML=`<div class="empty"><b>Could not load sports</b>${esc(e.message)}</div>`}
+  }catch(e){document.getElementById('v').innerHTML=`<div class="empty"><b>Could not load ${sportTab}</b>${esc(e.message)}</div>`}
 }
 async function viewStandings(){
   heroEl.innerHTML='';
