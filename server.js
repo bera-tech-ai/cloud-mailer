@@ -100,10 +100,10 @@ async function proxyBera(req, res) {
       signal: AbortSignal.timeout(45000),
     });
     const text = await up.text();
-    const live = /\/(live|streams)/.test(target);
+    const live = /\/(live|streams|categories|fixtures|results)/.test(target);
     res.writeHead(up.status, {
       "Content-Type": up.headers.get("content-type") || "application/json",
-      "Cache-Control": up.ok ? `public, s-maxage=${live ? 20 : 120}, stale-while-revalidate=300` : "no-store",
+      "Cache-Control": up.ok ? (live ? "private, max-age=15" : "public, s-maxage=120, stale-while-revalidate=300") : "no-store",
       "x-bera-key-mode": BERA_API_KEY ? "premium" : "test-fallback",
     });
     res.end(text);
@@ -350,6 +350,44 @@ async function sportsFallback(req, res, p) {
   } catch (e) {
     return sendJson(res, 502, { success: false, error: "Sports fallback did not answer: " + e.message });
   }
+}
+
+
+// --- Citizen TV live resolver ---
+// The YouTube live video ID rotates and old embeds go dead (and the stream
+// is members-only on YouTube now). Resolve the current source server-side:
+// citizentv.co.ke/live HLS first, then the channel's current live video ID.
+let citizenCache = { t: 0, d: null };
+async function citizenLive(req, res) {
+  if (citizenCache.d && Date.now() - citizenCache.t < 600000) return sendJson(res, 200, citizenCache.d);
+  let out = null;
+  try {
+    const r = await fetch("https://citizentv.co.ke/live", {
+      headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A065F) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" },
+      signal: AbortSignal.timeout(12000), redirect: "follow",
+    });
+    const html = await r.text();
+    const m3u8 = (html.match(/https?:\/\/[^"' <>]+\.m3u8[^"' <>]*/) || [])[0];
+    if (m3u8) out = { success: true, name: "Citizen TV Kenya", kind: "hls", stream: m3u8, url: m3u8, group: "Kenya" };
+  } catch { /* fall through to YouTube */ }
+  if (!out) {
+    try {
+      const r = await fetch("https://www.youtube.com/@kenyacitizentv/live", {
+        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36", "Accept-Language": "en" },
+        signal: AbortSignal.timeout(12000), redirect: "follow",
+      });
+      const html = await r.text();
+      const id = (r.url.match(/[?&]v=([\w-]{11})/) || html.match(/"videoId":"([\w-]{11})"/) || [])[1];
+      if (id) out = { success: true, name: "Citizen TV Kenya", kind: "youtube",
+        url: "https://www.youtube-nocookie.com/embed/" + id, videoId: id, group: "Kenya",
+        note: "Citizen live on YouTube is members-only; if the player asks to join, use Inooro/K24/NTV below." };
+    } catch { /* fallback below */ }
+  }
+  if (!out) out = { success: true, name: "Citizen TV Kenya", kind: "youtube",
+    url: "https://www.youtube-nocookie.com/embed/JjpD7OSMwjc", group: "Kenya",
+    note: "Citizen live on YouTube is members-only; if the player asks to join, use Inooro/K24/NTV below." };
+  citizenCache = { t: Date.now(), d: out };
+  return sendJson(res, 200, out);
 }
 
 // --- admin login / stats ---
@@ -693,6 +731,7 @@ function handler(req, res) {
   if (p.startsWith("/api/sports-fallback/") && req.method === "GET") return void sportsFallback(req, res, p);
   if (p === "/api/stream" && (req.method === "GET" || req.method === "HEAD")) return void proxyBeraStream(req, res);
   if (p === "/api/hls" && (req.method === "GET" || req.method === "HEAD")) return void proxyHls(req, res);
+  if (p === "/api/citizen-live" && req.method === "GET") return void citizenLive(req, res);
   if (p === "/api/source" && req.method === "GET") return sendJson(res, 200, { success: true, primary: "bera-api", beraApi: BERA_API, keyMode: BERA_API_KEY ? "premium" : "test-fallback", fallback: CX_API_KEY ? "cinemax-api" : null, apk: "https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk", apkVersion: "1.3.28" });
   if (p === "/proxy") {
     const target = new URL(raw, "http://x").searchParams.get("url") || "";

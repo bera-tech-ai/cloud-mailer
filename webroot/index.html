@@ -618,7 +618,7 @@ async function sportsData(){
   // Betika-style Today: ALL matches, every country/league, grouped.
   // Primary: Bera API categories. Fallback: same-shape grouped catalogue.
   try{
-    const d=await bera(`/api/sports/categories?date=${sportDate}`,60000);
+    const d=await bera(`/api/sports/categories?date=${sportDate}`,15000);
     setSource('Powered by Bera API · all matches today, grouped by country & league');
     return normCategories(d,'bera');
   }catch(e){
@@ -694,7 +694,8 @@ window.playEmbed=function(box,id){
   if(!/^[\w-]{6,}$/.test(id||''))return;
   stopPlayers();
   document.querySelectorAll('.vidbox iframe').forEach(f=>f.remove());
-  box.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" style="width:100%;aspect-ratio:16/9;border:0;border-radius:12px" allowfullscreen allow="autoplay;encrypted-media;picture-in-picture" title="Video player"></iframe>`;
+  box.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" style="width:100%;aspect-ratio:16/9;border:0;border-radius:12px" allowfullscreen allow="autoplay;encrypted-media;picture-in-picture" title="Video player"></iframe>
+  <div class="meta" style="margin-top:6px">Blocked in your region? <a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener" style="color:#fda4af;font-weight:700">Watch on YouTube ›</a> or pick another highlight below.</div>`;
   box.scrollIntoView({behavior:'smooth',block:'center'});
 };
 document.addEventListener('click',e=>{
@@ -963,18 +964,28 @@ async function viewWatch(id,params){
   }
 }
 const KENYAN_FALLBACK=[
-  {name:'Citizen TV Kenya',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/gyp8Onb4vmk',group:'Kenya'},
+  {name:'Citizen TV Kenya',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/JjpD7OSMwjc',group:'Kenya'},
   {name:'KTN News Kenya',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/E7SkI8eoZNU',group:'Kenya'},
   {name:'NTV Kenya',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/n65C6I_OYmc',group:'Kenya'},
   {name:'K24 TV',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/uQMZvd00U4Y',group:'Kenya'},
-  {name:'Ramogi TV',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/QCjeln75wtI',group:'Kenya'},
+  {name:'Inooro TV',kind:'hls',stream:'https://live-onesignal.royalmedia.co.ke/live/T-MxRsFebq6zx7k2QFMbLw.m3u8',url:'https://live-onesignal.royalmedia.co.ke/live/T-MxRsFebq6zx7k2QFMbLw.m3u8',group:'Kenya'},
+{name:'Ramogi TV',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/QCjeln75wtI',group:'Kenya'},
 ];
 async function kenyanChannels(){
+  let chans=KENYAN_FALLBACK;
   try{
     const d=await legacy('/api/v1/live/channels',3600000);
-    const chans=(d.channels||[]).map(c=>({name:c.name,kind:c.kind,stream:c.kind==='hls'?c.url:'',url:c.url,group:'Kenya'}));
-    return chans.length?chans:KENYAN_FALLBACK;
-  }catch(e){return KENYAN_FALLBACK}
+    const list=(d.channels||[]).map(c=>({name:c.name.replace(/ · YouTube$/,''),kind:c.kind,stream:c.kind==='hls'?c.url:'',url:c.url,group:'Kenya'}));
+    if(list.length)chans=list;
+  }catch(e){}
+  // Citizen source rotates / went members-only: resolve current source,
+  // pin it first, drop stale Citizen entries.
+  try{
+    const c=await fetchJson('/api/citizen-live',600000);
+    if(c&&(c.url||c.stream))chans=[{name:c.name||'Citizen TV Kenya',kind:c.kind,stream:c.stream||'',url:c.url||c.stream,group:'Kenya',note:c.note||''},
+      ...chans.filter(x=>!/citizen/i.test(x.name))];
+  }catch(e){}
+  return chans;
 }
 async function fallbackChannels(){
   const chans=await kenyanChannels();
