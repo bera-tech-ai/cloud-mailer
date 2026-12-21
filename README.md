@@ -1,41 +1,52 @@
-# Cinemax Save
+# Cinemax Web
 
-Search-first front door for the Cinemax catalogue — the OmniSave design,
-powered by the [Cinemax API](https://moviebox-pi-six.vercel.app). Free for
-every visitor: no accounts, no sign-up, no API keys for visitors.
+Full Cinemax in the browser — https://cinemax-save.vercel.app
 
-## How it works
+Movies and series with **full playback and downloads** (not just trailers),
+live football scores/fixtures/results grouped by league, standings, match
+centre (events/lineups/stats/H2H), match streams, sports TV channels and
+Kenyan live TV. Premium dark, mobile-first design with bottom navigation,
+grouped score rows, date chips and skeleton loading — modelled on the
+Bera Sports site. The free Android app (latest **v1.3.28**, always served
+from `releases/latest`) is promoted in the header, hero and footer.
 
-- The site is a static single page (`webroot/`) in the OmniSave dark-teal design:
-  hero + big search bar, 3 steps, Trending Searches, category cards, app + API cards,
-  explainer, FAQ, footer — with all 33 Cinemax API endpoints wired
-  (movies, sports incl. channels, live TV, music, novels, news, shorts).
-- **Search only.** Visitors search and browse the catalogue. Trailers play
-  in the browser (the API's `trailerUrl`, an MP4 on the provider CDN — it
-  fetches fine, unlike the movie files). Everything else — streaming a full
-  movie or episode, downloading a movie, a song, or a sports/live-TV stream —
-  points the visitor to download the free Cinemax Android app
-  (`releases/download/ui-v14/app-release.apk`).
-- `server.js` (zero dependencies) serves the site and proxies same-origin
-  `/api/v1/*` to the Cinemax API, injecting the server-side admin key
-  (`CX_API_KEY` env var) as the `x-api-key` header. The browser never sees
-  the key. Only `/api/v1/*` paths are forwarded.
-- Admin login (`admin.html`) authenticates live against the API's
-  `/api/auth/login` and checks `is_admin`; it shows key plan (Owner),
-  requests used today and total requests served. No user accounts anywhere.
+## Data sources
+
+- **Primary: Bera API** (`https://api.beratech.loc.cc`) Movies + Sports.
+  `server.js` proxies same-origin `/api/bera?path=/api/movies/...` and
+  `/api/sports/...`, injecting the premium admin key from env
+  `BERA_API_KEY` server-side — the browser never sees it. Movie
+  play/download bytes pass through `/api/stream?path=/api/movies/play|download/...`
+  (Range forwarded for downloads). Without `BERA_API_KEY`, the Bera API
+  try-it test key (50 requests/day) is used.
+- **Fallback: Cinemax API** (`https://moviebox-pi-six.vercel.app`), proxied
+  at `/api/v1/*` with env `CX_API_KEY`. The frontend falls back to it
+  automatically if Bera API rejects the key, so full playback keeps
+  working, and switches back to Bera API as soon as the key works.
+  `/api/source` reports the configured mode.
+- Share landing pages `/title/<subjectId>` and `/drama/<seriesId>/<episode>`
+  keep their Open Graph cards and `cinemax://` deep links (detail fetched
+  from Bera API first, Cinemax API fallback).
+- `/proxy?url=` is a media proxy restricted to the provider CDNs
+  (hakunaymatata/aoneroom) for HLS/MP4 playback fallback.
+- Admin login (`admin.html`) authenticates against the Cinemax API and
+  checks `is_admin`.
 
 ## Run
 
 ```
-CX_API_KEY=<admin key> API_BASE=https://moviebox-pi-six.vercel.app node server.js
+BERA_API_KEY=<premium admin key> CX_API_KEY=<cinemax admin key> node server.js
 ```
 
-Listens on `0.0.0.0:$PORT` (default 3000). Deployed on BeraHost; the key lives
-only in the deployment's env vars — never in this repo.
+Listens on `0.0.0.0:$PORT` (default 3000). Deployed on Vercel
+(`cinemax-save` project, `api/index.js` serverless entry); keys live only
+in deployment env vars — never in this repo.
 
 ## Honest limits
 
-- Movie files are handed to the app only — the provider's file host refuses
-  browser downloads (it only accepts MovieBox's own referers). The Cinemax
-  Android app downloads them fine on a phone.
-- No paste-a-link YouTube/Instagram/TikTok downloaders (no API endpoint).
+- Match streams appear at kick-off and are never guaranteed for a
+  specific match; live channels are the fallback.
+- The provider movie CDN rate-limits datacenter IPs, so legacy playback
+  streams direct from the viewer's connection first, proxy second.
+- Bera API play bytes are MPEG-TS (played via mpegts.js); full-episode
+  downloads may hit serverless time limits — Range resume is supported.

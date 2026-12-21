@@ -1,10 +1,17 @@
 "use strict";
-// Cinemax Save — zero-dependency server.
+// Cinemax — zero-dependency server.
 // - Serves the static site from webroot/ (never a folder named public/,
 //   or BeraHost treats the deployment as static-only).
-// - Proxies same-origin /api/v1/* to the Cinemax API, injecting the
-//   server-side admin key (CX_API_KEY) as the x-api-key header. The
-//   browser never sees the key. Only /api/v1/* paths are forwarded.
+// - Primary data source: Bera API (https://api.beratech.loc.cc) Movies +
+//   Sports, proxied same-origin at /api/bera?path=/api/movies/... with the
+//   premium admin key from env BERA_API_KEY injected server-side. The
+//   browser never sees the key. Without BERA_API_KEY the Bera API try-it
+//   test key (50/day) is used. Movie play/download bytes pass through
+//   /api/stream?path=/api/movies/play|download/... (Range for downloads).
+// - Fallback data source: the Cinemax API, proxied at /api/v1/* with the
+//   server-side admin key (CX_API_KEY). The frontend falls back to it
+//   automatically if Bera API rejects the key, so full playback keeps
+//   working; it switches back to Bera API as soon as the key works.
 // - /api/admin/login + /api/admin/stats: Bera-only admin login against
 //   the API's /api/auth/login (checks is_admin), session in memory.
 // - /drama/<seriesId>/<episode>: share landing page for Drama episodes
@@ -21,6 +28,8 @@ const crypto = require("crypto");
 const PORT = process.env.PORT || 3000;
 const API_BASE = (process.env.API_BASE || "https://moviebox-pi-six.vercel.app").replace(/\/$/, "");
 const CX_API_KEY = process.env.CX_API_KEY || "";
+const BERA_API = (process.env.BERA_API_BASE || "https://api.beratech.loc.cc").replace(/\/$/, "");
+const BERA_API_KEY = String(process.env.BERA_API_KEY || "").trim();
 const ROOT = path.join(__dirname, "webroot");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".json": "application/json" };
 
@@ -63,6 +72,63 @@ async function proxyV1(req, res) {
     res.end(text);
   } catch (e) {
     sendJson(res, 502, { success: false, code: 502, message: "The API did not answer. Please try again." });
+  }
+}
+
+// --- Bera API proxy: premium admin key injected server-side ---
+// /api/bera?path=/api/movies/home | /api/sports/live | ...
+const BERA_ALLOWED = /^\/api\/(movies|sports)(\/[A-Za-z0-9._~%/-]*)?(\?[A-Za-z0-9._~%&=+:-]*)?$/;
+async function proxyBera(req, res) {
+  const target = new URL(req.url, "http://x").searchParams.get("path") || "";
+  if (!BERA_ALLOWED.test(target) || target.includes("..") || /\/(play|download)\//.test(target)) {
+    return sendJson(res, 400, { success: false, error: "Path not allowed" });
+  }
+  const url = BERA_API_KEY
+    ? BERA_API + target
+    : "https://beratech.loc.cc/api/tryit?path=" + encodeURIComponent(target);
+  try {
+    const up = await fetch(url, {
+      headers: { Accept: "application/json", ...(BERA_API_KEY ? { "x-api-key": BERA_API_KEY } : {}) },
+      signal: AbortSignal.timeout(45000),
+    });
+    const text = await up.text();
+    const live = /\/(live|streams)/.test(target);
+    res.writeHead(up.status, {
+      "Content-Type": up.headers.get("content-type") || "application/json",
+      "Cache-Control": up.ok ? `public, s-maxage=${live ? 20 : 120}, stale-while-revalidate=300` : "no-store",
+      "x-bera-key-mode": BERA_API_KEY ? "premium" : "test-fallback",
+    });
+    res.end(text);
+  } catch (e) {
+    sendJson(res, 502, { success: false, error: "Bera API did not answer. Please try again." });
+  }
+}
+
+// --- Bera API movie play/download passthrough (bytes, Range for download) ---
+async function proxyBeraStream(req, res) {
+  const target = new URL(req.url, "http://x").searchParams.get("path") || "";
+  if (!/^\/api\/movies\/(play|download)\/[A-Za-z0-9._~%/-]+(\?[A-Za-z0-9._~%&=+-]*)?$/.test(target) || target.includes("..")) {
+    return sendJson(res, 400, { success: false, error: "Path not allowed" });
+  }
+  if (!BERA_API_KEY) return sendJson(res, 503, { success: false, error: "Premium key not configured on this server yet." });
+  const isDownload = target.startsWith("/api/movies/download/");
+  const headers = { "x-api-key": BERA_API_KEY };
+  // Play 502s upstream when Range is forwarded; download honours it (206).
+  if (isDownload && req.headers.range) headers.Range = req.headers.range;
+  try {
+    const up = await fetch(BERA_API + target, { headers, method: req.method === "HEAD" ? "HEAD" : "GET" });
+    const out = { "Cache-Control": "private, no-store", "Accept-Ranges": "bytes" };
+    for (const h of ["content-type", "content-length", "content-range", "content-disposition"]) {
+      if (up.headers.get(h)) out[h] = up.headers.get(h);
+    }
+    res.writeHead(up.status, out);
+    if (!up.body || req.method === "HEAD") return res.end();
+    const reader = up.body.getReader();
+    for (;;) { const { done, value } = await reader.read(); if (done) break; if (!res.write(Buffer.from(value))) await new Promise((r) => res.once("drain", r)); }
+    res.end();
+  } catch (e) {
+    if (!res.headersSent) sendJson(res, 502, { success: false, error: "Bera API stream failed. Please try again." });
+    else res.end();
   }
 }
 
@@ -126,6 +192,17 @@ function escHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 async function fetchDetail(subjectId) {
+  // Bera API first (premium key), Cinemax API fallback.
+  if (BERA_API_KEY) {
+    try {
+      const r = await fetch(`${BERA_API}/api/movies/detail?subjectId=${encodeURIComponent(subjectId)}`, {
+        headers: { "x-api-key": BERA_API_KEY, Accept: "application/json" },
+        signal: AbortSignal.timeout(20000),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (j && j.success && j.subject) return j.subject;
+    } catch { /* fall through */ }
+  }
   if (!CX_API_KEY) return null;
   try {
     const r = await fetch(`${API_BASE}/api/v1/movies/detail?subjectId=${encodeURIComponent(subjectId)}`, {
@@ -299,6 +376,8 @@ async function proxyMedia(req, res, target) {
   try {
     const up = await fetch(u, { headers, redirect: "follow" });
     const out = { "Content-Type": up.headers.get("content-type") || "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "no-store" };
+    const dlName = new URL(req.url, "http://x").searchParams.get("name");
+    if (dlName) out["Content-Disposition"] = `attachment; filename="${dlName.replace(/[^\x20-\x7e"]/g, "")}"`;
     for (const h of ["content-length", "content-range"]) if (up.headers.get(h)) out[h] = up.headers.get(h);
     res.writeHead(up.status, out);
     if (!up.body) return res.end();
@@ -317,6 +396,9 @@ function handler(req, res) {
   if (p === "/api/admin/stats" && req.method === "GET") return void adminStats(req, res);
   if (p === "/api/admin/logout" && req.method === "POST") return void adminLogout(req, res);
   if (p.startsWith("/api/v1/") && req.method === "GET") return void proxyV1(req, res);
+  if (p === "/api/bera" && req.method === "GET") return void proxyBera(req, res);
+  if (p === "/api/stream" && (req.method === "GET" || req.method === "HEAD")) return void proxyBeraStream(req, res);
+  if (p === "/api/source" && req.method === "GET") return sendJson(res, 200, { success: true, primary: "bera-api", beraApi: BERA_API, keyMode: BERA_API_KEY ? "premium" : "test-fallback", fallback: CX_API_KEY ? "cinemax-api" : null, apk: "https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk", apkVersion: "1.3.28" });
   if (p === "/proxy") {
     const target = new URL(raw, "http://x").searchParams.get("url") || "";
     return void proxyMedia(req, res, target);
