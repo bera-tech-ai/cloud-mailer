@@ -607,6 +607,79 @@ async function proxyMedia(req, res, target) {
   } catch { if (!res.headersSent) res.writeHead(502); res.end("proxy error"); }
 }
 
+// --- HLS proxy for live TV / sports channels ---
+// Channel playlists/segments often lack CORS headers (or are http://, which
+// browsers block as mixed content on https pages). Proxying same-origin and
+// rewriting playlist URIs makes hls.js playback work for every channel.
+function hlsHostBlocked(host) {
+  const h = String(host || "").toLowerCase();
+  if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return true;
+  const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    if (a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168) || (a === 169 && b === 254) || a >= 224) return true;
+  }
+  if (h.includes(":")) return true; // raw IPv6 literal
+  return false;
+}
+async function proxyHls(req, res) {
+  const target = new URL(req.url, "http://x").searchParams.get("url") || "";
+  let u;
+  try { u = new URL(target); } catch { return sendJson(res, 400, { success: false, error: "bad url" }); }
+  if (!/^https?:$/.test(u.protocol) || hlsHostBlocked(u.hostname)) {
+    return sendJson(res, 403, { success: false, error: "host not allowed" });
+  }
+  const headers = {
+    "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A065F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36",
+    Accept: "*/*",
+  };
+  if (req.headers.range) headers.Range = req.headers.range;
+  try {
+    const up = await fetch(u, { headers, redirect: "follow", signal: AbortSignal.timeout(30000) });
+    const ct = up.headers.get("content-type") || "";
+    const isPlaylist = /\.m3u8($|\?)/i.test(u.pathname + u.search) || /mpegurl/i.test(ct);
+    if (isPlaylist && up.ok) {
+      const text = await up.text();
+      if (!text.includes("#EXTM3U")) {
+        res.writeHead(502, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
+        return res.end("not a playlist");
+      }
+      const base = up.url || u.href;
+      const wrap = (ref) => "/api/hls?url=" + encodeURIComponent(new URL(ref, base).href);
+      const rewritten = text.split("\n").map((ln) => {
+        const line = ln.trim();
+        if (!line) return ln;
+        if (line.startsWith("#")) {
+          return ln.replace(/URI="([^"]+)"/g, (m, ref) => `URI="${wrap(ref)}"`);
+        }
+        return wrap(line);
+      }).join("\n");
+      res.writeHead(200, {
+        "Content-Type": "application/vnd.apple.mpegurl",
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*",
+      });
+      return res.end(rewritten);
+    }
+    const out = {
+      "Content-Type": ct || "video/mp2t",
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": "*",
+    };
+    for (const h of ["content-length", "content-range"]) if (up.headers.get(h)) out[h] = up.headers.get(h);
+    res.writeHead(up.status, out);
+    if (!up.body || req.method === "HEAD") return res.end();
+    const reader = up.body.getReader();
+    for (;;) { const { done, value } = await reader.read(); if (done) break; if (!res.write(Buffer.from(value))) await new Promise((r) => res.once("drain", r)); }
+    res.end();
+  } catch (e) {
+    if (!res.headersSent) sendJson(res, 502, { success: false, error: "Channel stream failed. Please try another channel." });
+    else res.end();
+  }
+}
+
 function handler(req, res) {
   const raw = req.url || "/";
   let p = decodeURIComponent(raw.split("?")[0]);
@@ -619,6 +692,7 @@ function handler(req, res) {
   if (p === "/api/bera" && req.method === "GET") return void proxyBera(req, res);
   if (p.startsWith("/api/sports-fallback/") && req.method === "GET") return void sportsFallback(req, res, p);
   if (p === "/api/stream" && (req.method === "GET" || req.method === "HEAD")) return void proxyBeraStream(req, res);
+  if (p === "/api/hls" && (req.method === "GET" || req.method === "HEAD")) return void proxyHls(req, res);
   if (p === "/api/source" && req.method === "GET") return sendJson(res, 200, { success: true, primary: "bera-api", beraApi: BERA_API, keyMode: BERA_API_KEY ? "premium" : "test-fallback", fallback: CX_API_KEY ? "cinemax-api" : null, apk: "https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk", apkVersion: "1.3.28" });
   if (p === "/proxy") {
     const target = new URL(raw, "http://x").searchParams.get("url") || "";

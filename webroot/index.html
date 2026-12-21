@@ -8,7 +8,7 @@
 <meta property="og:description" content="Full playback in your browser, not just trailers. Movies, series, live sports and TV.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23e50914'/><text x='50' y='70' font-size='60' font-weight='900' fill='white' text-anchor='middle' font-family='Arial'>C</text></svg>">
-<script defer src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+<script src="/hls.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -220,14 +220,34 @@ function stopPlayers(){
   if(mpegPlayer){try{mpegPlayer.pause();mpegPlayer.unload();mpegPlayer.detachMediaElement();mpegPlayer.destroy()}catch(e){}mpegPlayer=null}
   document.querySelectorAll('video').forEach(v=>{try{v.pause();v.removeAttribute('src');v.load()}catch(e){}});
 }
-function playUrlInto(video,url){
+const hlsProxy=url=>/^https?:\/\//i.test(url||'')?'/api/hls?url='+encodeURIComponent(url):url;
+function playUrlInto(video,url,onFatal){
   stopPlayers();
   const v=typeof video==='string'?document.getElementById(video):video;
   if(!v||!url)return;
-  if(url.includes('.m3u8')&&window.Hls&&Hls.isSupported()){
-    hlsPlayer=new Hls();hlsPlayer.loadSource(url);hlsPlayer.attachMedia(v);
-  }else v.src=url;
-  v.play().catch(()=>{});
+  const isHls=/\.m3u8($|\?)/i.test(url);
+  const src=isHls?hlsProxy(url):url;
+  let fatalFired=false;
+  const fatal=()=>{if(!fatalFired){fatalFired=true;if(onFatal)onFatal()}};
+  if(isHls&&window.Hls&&Hls.isSupported()){
+    hlsPlayer=new Hls({maxBufferLength:30,liveSyncDurationCount:3,fragLoadingMaxRetry:4,manifestLoadingMaxRetry:2,levelLoadingMaxRetry:4});
+    hlsPlayer.loadSource(src);hlsPlayer.attachMedia(v);
+    hlsPlayer.on(Hls.Events.ERROR,(e,d)=>{
+      if(!d.fatal)return;
+      if(d.type===Hls.ErrorTypes.NETWORK_ERROR){try{hlsPlayer.startLoad()}catch(err){fatal()}}
+      else if(d.type===Hls.ErrorTypes.MEDIA_ERROR){try{hlsPlayer.recoverMediaError()}catch(err){fatal()}}
+      else fatal();
+    });
+  }else{
+    v.src=src;
+    v.onerror=fatal;
+  }
+  // Autoplay: try with sound, fall back to muted (browser policy), user can unmute.
+  const tryPlay=()=>{const p=v.play();if(p)p.catch(()=>{v.muted=true;v.play().catch(()=>{})})};
+  if(v.readyState>=2)tryPlay();else v.addEventListener('canplay',tryPlay,{once:true});
+  // No frame within 15s = dead stream: let caller fall back.
+  const t0=v.currentTime;
+  setTimeout(()=>{if(document.body.contains(v)&&v.currentTime<=t0&&v.readyState<3)fatal()},15000);
 }
 const viaProxy=url=>/(hakunaymatata|aoneroom)\.com/i.test(url||'')?'/proxy?url='+encodeURIComponent(url):url;
 
@@ -641,12 +661,23 @@ async function sportMedia(tab){
    <div class="meta">${esc(a.publisher||a.source||'')} ${a.published?'· '+fmtDay(a.published):''}</div></span></a>`).join('')}
  const items=d.videos||d.highlights||d.replays||d.items||[];
  if(!items.length)return `<div class="empty"><b>No ${tab}</b>Try another league.</div>`;
- return items.map(v=>{const id=v.videoId||v.id||'';return `<section class="group" style="padding:12px">
-  <div id="vid-${esc(id)}" onclick="this.innerHTML='<iframe src=\'https://www.youtube.com/embed/${esc(id)}?autoplay=1\' style=\'width:100%;aspect-ratio:16/9;border:0;border-radius:12px\' allowfullscreen allow=\'autoplay;encrypted-media\'></iframe>'" style="cursor:pointer;position:relative">
+ return items.map(v=>{const id=String(v.videoId||v.id||'').replace(/[^\w-]/g,'');return `<section class="group" style="padding:12px">
+  <div class="vidbox" data-vid="${esc(id)}" role="button" tabindex="0" aria-label="Play ${esc(v.title||'video')}" style="cursor:pointer;position:relative">
   <img src="${esc(v.thumbnail||('https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'))}" loading="lazy" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px">
   <span style="position:absolute;inset:0;display:grid;place-items:center;font-size:44px;text-shadow:0 2px 12px #000">▶</span>
   ${v.duration?`<span style="position:absolute;right:8px;bottom:8px;background:#000a;padding:2px 7px;border-radius:6px">${esc(v.duration)}</span>`:''}</div>
   <b>${esc(v.title||'')}</b><div class="meta">${esc(v.channel||'')}</div></section>`}).join('')}
+window.playEmbed=function(box,id){
+  if(!/^[\w-]{6,}$/.test(id||''))return;
+  stopPlayers();
+  document.querySelectorAll('.vidbox iframe').forEach(f=>f.remove());
+  box.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" style="width:100%;aspect-ratio:16/9;border:0;border-radius:12px" allowfullscreen allow="autoplay;encrypted-media;picture-in-picture" title="Video player"></iframe>`;
+  box.scrollIntoView({behavior:'smooth',block:'center'});
+};
+document.addEventListener('click',e=>{
+  const box=e.target.closest&&e.target.closest('.vidbox[data-vid]');
+  if(box&&!box.querySelector('iframe'))playEmbed(box,box.dataset.vid);
+});
 async function viewSports(){
   heroEl.innerHTML='';
   const isToday=sportDate===todayISO(0);
@@ -775,37 +806,84 @@ async function viewWatch(id,params){
   const streams=[...(a.value?.streams||[]),...(b.value?.streams||[])].filter(s=>s&&(s.url||s.stream));
   const chan=c.value?.channelStreams||[];
   const v=document.getElementById('v');
+  const fallback=async(note)=>{
+    const chans=chan.length?chan:await fallbackChannels();
+    v.innerHTML=`<div class="empty"><b>${esc(note)}</b>Playing a live sports channel meanwhile — match streams appear at kick-off and are never guaranteed for a specific match.</div>
+    <div id="chanbox" style="margin-top:14px"></div>`;
+    renderChannelCards(document.getElementById('chanbox'),chans,{autoplay:true});
+  };
   if(streams.length){
     v.innerHTML=`<section class="playerwrap"><video id="video" controls autoplay playsinline></video>
     <div class="playbar"><span class="status">● Live match stream</span></div></section>
-    <div class="tabs">${streams.map((s,i)=>`<button class="${i===0?'on':''}" onclick="playUrlInto('video','${esc(s.url||s.stream)}')">${esc(s.name||s.quality||('Stream '+(i+1)))}</button>`).join('')}</div>`;
-    playUrlInto('video',streams[0].url||streams[0].stream);
+    <div class="tabs" id="streamtabs">${streams.map((s,i)=>`<button class="${i===0?'on':''}" data-stream-idx="${i}">${esc(s.name||s.quality||('Stream '+(i+1)))}</button>`).join('')}</div>`;
+    let idx=0;
+    const tryStream=i=>{
+      idx=i;
+      document.querySelectorAll('#streamtabs button').forEach((b,j)=>b.classList.toggle('on',j===i));
+      playUrlInto('video',streams[i].url||streams[i].stream,()=>{
+        if(idx+1<streams.length)tryStream(idx+1);
+        else fallback('Match stream unavailable');
+      });
+    };
+    document.querySelectorAll('#streamtabs button').forEach(b=>b.onclick=()=>tryStream(Number(b.dataset.streamIdx)));
+    tryStream(0);
   }else{
-    v.innerHTML=`<div class="empty"><b>Stream not live yet</b>Match streams appear at kick-off and are never guaranteed for a specific match. Watch a live sports channel meanwhile:</div>
-    <div id="chanbox" style="margin-top:14px"></div>`;
-    renderChannelCards(document.getElementById('chanbox'),chan.length?chan:await fallbackChannels());
+    await fallback('Stream not live yet');
   }
 }
-async function fallbackChannels(){
+const KENYAN_FALLBACK=[
+  {name:'Citizen TV Kenya',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/gyp8Onb4vmk',group:'Kenya'},
+  {name:'KTN News Kenya',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/E7SkI8eoZNU',group:'Kenya'},
+  {name:'NTV Kenya',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/n65C6I_OYmc',group:'Kenya'},
+  {name:'K24 TV',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/uQMZvd00U4Y',group:'Kenya'},
+  {name:'Ramogi TV',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/QCjeln75wtI',group:'Kenya'},
+];
+async function kenyanChannels(){
   try{
     const d=await legacy('/api/v1/live/channels',3600000);
-    return (d.channels||[]).filter(c=>c.kind==='hls').map(c=>({name:c.name,stream:c.url,group:'Live TV'}));
-  }catch(e){return []}
+    const chans=(d.channels||[]).map(c=>({name:c.name,kind:c.kind,stream:c.kind==='hls'?c.url:'',url:c.url,group:'Kenya'}));
+    return chans.length?chans:KENYAN_FALLBACK;
+  }catch(e){return KENYAN_FALLBACK}
 }
-function renderChannelCards(box,chans){
+async function fallbackChannels(){
+  const chans=await kenyanChannels();
+  return chans.filter(c=>c.kind==='hls'&&c.stream);
+}
+function playChannelInto(pb,c,onFatal){
+  if(!pb||!c)return;
+  if(c.kind==='youtube'||/youtube(-nocookie)?\.com\/embed\//.test(c.url||'')){
+    stopPlayers();
+    const src=(c.url||'').replace('youtube.com/embed/','youtube-nocookie.com/embed/');
+    pb.innerHTML=`<section class="playerwrap"><iframe src="${esc(src)}${src.includes('?')?'&':'?'}autoplay=1&rel=0&playsinline=1" style="width:100%;aspect-ratio:16/9;border:0" allowfullscreen allow="autoplay;encrypted-media;picture-in-picture" title="${esc(c.name||'Channel')}"></iframe>
+    <div class="playbar"><span class="status">● ${esc(c.name||'Channel')} · live</span></div></section>`;
+  }else{
+    pb.innerHTML=`<section class="playerwrap"><video id="video" controls autoplay playsinline></video>
+    <div class="playbar"><span class="status">● ${esc(c.name||'Channel')} · live</span></div></section>`;
+    playUrlInto(pb.querySelector('video'),c.stream||c.url,onFatal);
+  }
+  pb.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function renderChannelCards(box,chans,opts={}){
   if(!box)return;
-  box.innerHTML=(chans.length?`<div class="chan-grid">${chans.map(c=>`<article class="chan-card">
+  box._chans=chans;
+  box.innerHTML=(chans.length?`<div class="chan-grid">${chans.map((c,i)=>`<article class="chan-card">
     <div class="chan">${c.logo?`<img src="${esc(c.logo)}" loading="lazy" onerror="this.remove()">`:''}
     <div><b>${esc(c.name||'Channel')}</b><div class="meta">● Live · ${esc(c.group||c.country||'Sports')}</div></div></div>
-    <div class="actions"><button class="btn small" data-stream="${esc(c.stream||c.url||'')}" data-name="${esc(c.name||'Channel')}">▶ Watch</button></div>
+    <div class="actions"><button class="btn small" data-chan="${i}">▶ Watch</button></div>
     </article>`).join('')}</div>`:'<div class="empty"><b>No channels</b>Try again shortly.</div>')+'<div id="playerbox"></div>';
-  box.querySelectorAll('[data-stream]').forEach(b=>b.onclick=()=>{
-    const pb=document.getElementById('playerbox');
-    pb.innerHTML=`<section class="playerwrap"><video id="video" controls autoplay playsinline></video>
-    <div class="playbar"><span class="status">● ${esc(b.dataset.name)}</span></div></section>`;
-    pb.scrollIntoView({behavior:'smooth',block:'center'});
-    playUrlInto('video',b.dataset.stream);
-  });
+  const playIdx=(i,tried)=>{
+    const c=chans[i];if(!c)return;
+    const pb=box.querySelector('#playerbox');
+    playChannelInto(pb,c,()=>{
+      // Dead channel: auto-advance to the next one instead of a frozen player.
+      const next=chans.findIndex((x,j)=>j>i&&!(tried||[]).includes(j));
+      if(next>=0)playIdx(next,[...(tried||[]),i]);
+      else if(pb)pb.innerHTML='<div class="empty"><b>Channel unavailable</b>Pick another channel below.</div>';
+    });
+  };
+  box.querySelectorAll('[data-chan]').forEach(b=>b.onclick=()=>playIdx(Number(b.dataset.chan),[]));
+  if(opts.autoplay&&chans.length)playIdx(0,[]);
+  return playIdx;
 }
 // ---------- Live TV ----------
 async function viewLive(){
@@ -814,31 +892,31 @@ async function viewLive(){
   <p class="sub">Search hundreds of sports channels, plus Kenyan live TV.</p>
   <div class="toolbar"><input id="cq" placeholder="Search channels — beIN, DAZN, Sky, Citizen…" onkeydown="if(event.key=='Enter')channelSearch()"><button class="btn" onclick="channelSearch()">Search</button></div>
   <div id="v">${skelRows(6)}</div>`;
+  const kenyan=await kenyanChannels();
+  const kenyanHtml=`<section class="section"><h2>🇰🇪 Kenyan TV</h2><div id="kebox"></div></section>`;
   try{
     const d=await bera('/api/sports/channels',300000);
-    document.getElementById('v').innerHTML=`<p class="sub">Showing ${(d.channels||[]).length}${d.count?' of '+d.count:''} sports channels</p><div id="chanbox"></div>`;
+    document.getElementById('v').innerHTML=kenyanHtml+`<p class="sub">Showing ${(d.channels||[]).length}${d.count?' of '+d.count:''} sports channels</p><div id="chanbox"></div>`;
+    renderChannelCards(document.getElementById('kebox'),kenyan);
     renderChannelCards(document.getElementById('chanbox'),d.channels||[]);
   }catch(e){
-    const chans=await fallbackChannels();
-    let yt=[];
-    try{const d=await legacy('/api/v1/live/channels',3600000);yt=(d.channels||[]).filter(c=>c.kind==='youtube')}catch(e2){}
-    document.getElementById('v').innerHTML='<div id="chanbox"></div>'+(yt.length?`<section class="section"><h2>Kenyan TV</h2>
-    <div class="chan-grid">${yt.map(c=>`<article class="chan-card"><b>${esc(c.name)}</b>
-    <div class="actions"><a class="btn small" href="${esc(c.url)}" target="_blank" rel="noopener">▶ Watch</a></div></article>`).join('')}</div></section>`:'');
-    renderChannelCards(document.getElementById('chanbox'),chans);
+    document.getElementById('v').innerHTML=kenyanHtml+'<div id="chanbox"></div>';
+    renderChannelCards(document.getElementById('kebox'),kenyan);
+    renderChannelCards(document.getElementById('chanbox'),await fallbackChannels());
   }
 }
 window.channelSearch=async()=>{
   const q=document.getElementById('cq').value.trim();if(!q)return;
   const v=document.getElementById('v');v.innerHTML=skelRows(5);
+  const ke=(await kenyanChannels()).filter(c=>c.name.toLowerCase().includes(q.toLowerCase()));
   try{
     const d=await bera('/api/sports/channels/search?q='+encodeURIComponent(q),120000);
-    v.innerHTML=`<p class="sub">${(d.channels||d.results||[]).length} channels for “${esc(q)}”</p><div id="chanbox"></div>`;
-    renderChannelCards(document.getElementById('chanbox'),d.channels||d.results||[]);
-  }catch(e){
-    const chans=(await fallbackChannels()).filter(c=>c.name.toLowerCase().includes(q.toLowerCase()));
-    v.innerHTML='<div id="chanbox"></div>';
+    const chans=[...ke,...(d.channels||d.results||[])];
+    v.innerHTML=`<p class="sub">${chans.length} channels for “${esc(q)}”</p><div id="chanbox"></div>`;
     renderChannelCards(document.getElementById('chanbox'),chans);
+  }catch(e){
+    v.innerHTML='<div id="chanbox"></div>';
+    renderChannelCards(document.getElementById('chanbox'),ke);
   }
 };
 // ---------- Search ----------
