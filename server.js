@@ -115,7 +115,7 @@ async function proxyBera(req, res) {
 // --- Bera API movie play/download passthrough (bytes, Range for download) ---
 async function proxyBeraStream(req, res) {
   const target = new URL(req.url, "http://x").searchParams.get("path") || "";
-  if (!/^\/api\/movies\/(play|download)\/[A-Za-z0-9._~%/-]+(\?[A-Za-z0-9._~%&=+-]*)?$/.test(target) || target.includes("..")) {
+  if (!/^\/api\/movies\/(play|download|hls|hls-seg)\/[A-Za-z0-9._~%/-]+(\?[A-Za-z0-9._~%&=+-]*)?$/.test(target) || target.includes("..")) {
     return sendJson(res, 400, { success: false, error: "Path not allowed" });
   }
   if (!BERA_API_KEY) return sendJson(res, 503, { success: false, error: "Premium key not configured on this server yet." });
@@ -127,6 +127,15 @@ async function proxyBeraStream(req, res) {
     const out = { "Cache-Control": "private, no-store", "Accept-Ranges": "bytes" };
     for (const h of ["content-type", "content-length", "content-range", "content-disposition"]) {
       if (up.headers.get(h)) out[h] = up.headers.get(h);
+    }
+    if (target.startsWith("/api/movies/hls/") && up.ok) {
+      const pl = await up.text();
+      const rewritten = pl.split("\n").map((ln) => ln.startsWith("/api/movies/hls-seg/")
+        ? "/api/stream?path=" + encodeURIComponent(ln.trim()) : ln).join("\n");
+      out["content-type"] = "application/vnd.apple.mpegurl";
+      delete out["content-length"];
+      res.writeHead(up.status, out);
+      return res.end(rewritten);
     }
     res.writeHead(up.status, out);
     if (!up.body || req.method === "HEAD") return res.end();

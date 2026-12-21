@@ -393,39 +393,38 @@ function playDirect(streams,status,video){
   return true;
 }
 async function watchTitle(){
-  const gen=++watchGen;
-  showPlayer('Connecting to stream…');
+  showPlayer('Connecting to stream… first load can take a few seconds');
   const status=document.getElementById('playStatus');
   const video=document.getElementById('video');
   video.onplaying=()=>{status.textContent='▶ Playing '+cur.title+(cur.isSeries?` S${curSeason} E${curEpisode}`:'')+' · full playback'};
-  video.onwaiting=()=>{if(video.currentTime>0)status.textContent='Buffering…'};
-  // Restored pre-database proxy behaviour: direct MP4 from the viewer's
-  // own connection first (prefetched on title open, ~5s start on phone).
-  // Bera API TS proxy is only a fallback if direct fails. Postgres keys,
-  // Sports and categories are untouched.
+  video.onwaiting=()=>{status.textContent='Buffering…'};
   try{
     const streams=await legacyPlayback();
-    if(gen!==watchGen)return;
-    if(streams.length){
-      const pick=streams.find(s=>String(s.resolution)===curQuality)||streams[0];
-      let fellBack=false;
-      video.onerror=()=>{if(!fellBack&&gen===watchGen){fellBack=true;status.textContent='Switching stream…';playBeraTs(gen,status,video)}};
-      playUrlInto(video,pick.url);
-      status.textContent='▶ '+(pick.label||curQuality+'p')+' · full playback';
-      return;
-    }
-  }catch(e){ if(gen!==watchGen)return; }
-  playBeraTs(gen,status,video);
+    if(!streams.length)throw new Error('No stream returned for this title yet.');
+    const pick=streams.find(s=>String(s.resolution)===curQuality)||streams[streams.length-1];
+    curQuality=String(pick.resolution||curQuality);
+    const qSel=document.getElementById('qualitySel');if(qSel)qSel.value=curQuality;
+    // Direct from the viewer's connection first (provider CDN rate-limits
+    // datacenter IPs); same-origin proxy as fallback.
+    let triedProxy=false,triedHls=false;
+    video.onerror=()=>{if(!triedProxy){triedProxy=true;status.textContent='Retrying via Cinemax proxy…';playUrlInto(video,viaProxy(pick.url))}
+      else if(!triedHls){triedHls=true;status.textContent='Switching stream…';playBeraHls(status,video)}};
+    playUrlInto(video,pick.url);
+    status.textContent='▶ '+(pick.label||curQuality+'p')+' · full playback';
+  }catch(e){playBeraHls(status,video)}
 }
-function playBeraTs(gen,status,video){
+
+function playBeraHls(status,video){
   stopPlayers();
-  const url='/api/stream?path='+encodeURIComponent(`/api/movies/play/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${curQuality}`);
-  if(window.mpegts&&mpegts.isSupported()){
-    mpegPlayer=mpegts.createPlayer({type:'mpegts',isLive:false,url},{enableWorker:true,lazyLoad:false,autoCleanupSourceBuffer:true});
-    mpegPlayer.attachMediaElement(video);
-    mpegPlayer.on(mpegts.Events.ERROR,()=>{if(gen===watchGen)status.innerHTML='Stream error. Tap <b>Reload stream</b>.'});
-    mpegPlayer.load();video.play().catch(()=>{status.textContent='Tap play on the video to start.'});
-  }else{video.src=url;video.play().catch(()=>{})}
+  const url='/api/stream?path='+encodeURIComponent(`/api/movies/hls/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${curQuality}`);
+  status.textContent='Connecting to stream…';
+  if(window.Hls&&Hls.isSupported()){
+    hlsPlayer=new Hls({maxBufferLength:30});
+    hlsPlayer.loadSource(url);hlsPlayer.attachMedia(video);
+    hlsPlayer.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)status.innerHTML='Stream error. Tap <b>Reload stream</b>.'});
+    video.play().catch(()=>{status.textContent='Tap play on the video to start.'});
+  }else if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=url;video.play().catch(()=>{})}
+  else status.innerHTML='Stream error. Tap <b>Reload stream</b>.';
 }
 async function downloadTitle(){
   const box=document.getElementById('dlBox');
