@@ -3,11 +3,13 @@
 Full Cinemax in the browser — https://cinemax-save.vercel.app
 
 Movies and series with **full playback and downloads** (not just trailers),
-live football scores/fixtures/results grouped by league, standings, match
+live football: Sports > Today is one flat chronological list of ALL matches
+(every country/league — Spain, Portugal, Turkey, Saudi… — with
+country • league on each card, like Betika), a separate Countries
+accordion browse, date navigation, standings, match
 centre (events/lineups/stats/H2H), match streams, sports TV channels and
 Kenyan live TV. Premium dark, mobile-first design with bottom navigation,
-grouped score rows, date chips and skeleton loading — modelled on the
-Bera Sports site. The free Android app (latest **v1.3.28**, always served
+flat match cards, country/league filters and skeleton loading. The free Android app (latest **v1.3.28**, always served
 from `releases/latest`) is promoted in the header, hero and footer.
 
 ## Data sources
@@ -19,6 +21,10 @@ from `releases/latest`) is promoted in the header, hero and footer.
   play/download bytes pass through `/api/stream?path=/api/movies/play|download/...`
   (Range forwarded for downloads). Without `BERA_API_KEY`, the Bera API
   try-it test key (50 requests/day) is used.
+- **Sports fallback catalogue:** if the Bera key is rejected, Sports Today
+  uses `/api/sports-fallback/categories` (same grouped shape, 56 countries /
+  90 leagues) plus fallback standings/news, so all of today's matches
+  still list; it switches back to Bera API automatically when the key works.
 - **Fallback: Cinemax API** (`https://moviebox-pi-six.vercel.app`), proxied
   at `/api/v1/*` with env `CX_API_KEY`. The frontend falls back to it
   automatically if Bera API rejects the key, so full playback keeps

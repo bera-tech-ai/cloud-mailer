@@ -132,6 +132,210 @@ async function proxyBeraStream(req, res) {
   }
 }
 
+
+// --- Sports fallback catalogue ---
+// Primary is Bera API /api/sports/categories (see proxyBera). Only when the
+// Bera key is rejected (e.g. storage outage) does the frontend call this
+// same-shape grouped catalogue, so Sports > Today still lists every match
+// in every country/league instead of a single-league list. It switches back
+// to Bera API automatically as soon as the key works again.
+const SPORT_COUNTRIES=[
+   {code:'ENG',name:'England',flag:'🏴󠁧󠁢󠁥󠁮󠁧󠁿',leagues:{'eng.1':'Premier League','eng.2':'Championship','eng.3':'League One','eng.4':'League Two','eng.fa':'FA Cup','eng.league_cup':'EFL Cup','eng.w.1':"Women's Super League"}},
+   {code:'ESP',name:'Spain',flag:'🇪🇸',leagues:{'esp.1':'LaLiga','esp.2':'LaLiga 2','esp.copa_del_rey':'Copa del Rey','esp.w.1':'Liga F'}},
+   {code:'ITA',name:'Italy',flag:'🇮🇹',leagues:{'ita.1':'Serie A','ita.2':'Serie B','ita.coppa_italia':'Coppa Italia'}},
+   {code:'GER',name:'Germany',flag:'🇩🇪',leagues:{'ger.1':'Bundesliga','ger.2':'2. Bundesliga','ger.dfb_pokal':'DFB Pokal'}},
+   {code:'FRA',name:'France',flag:'🇫🇷',leagues:{'fra.1':'Ligue 1','fra.2':'Ligue 2','fra.coupe_de_france':'Coupe de France'}},
+   {code:'POR',name:'Portugal',flag:'🇵🇹',leagues:{'por.1':'Primeira Liga'}},
+   {code:'TUR',name:'Turkey',flag:'🇹🇷',leagues:{'tur.1':'Super Lig','tur.2':'1. Lig'}},
+   {code:'KSA',name:'Saudi Arabia',flag:'🇸🇦',leagues:{'ksa.1':'Saudi Pro League'}},
+   {code:'NED',name:'Netherlands',flag:'🇳🇱',leagues:{'ned.1':'Eredivisie','ned.2':'Eerste Divisie'}},
+   {code:'SCO',name:'Scotland',flag:'🏴󠁧󠁢󠁳󠁣󠁴󠁿',leagues:{'sco.1':'Scottish Premiership'}},
+   {code:'BEL',name:'Belgium',flag:'🇧🇪',leagues:{'bel.1':'Belgian Pro League'}},
+   {code:'AUT',name:'Austria',flag:'🇦🇹',leagues:{'aut.1':'Austrian Bundesliga'}},
+   {code:'SUI',name:'Switzerland',flag:'🇨🇭',leagues:{'sui.1':'Swiss Super League'}},
+   {code:'DEN',name:'Denmark',flag:'🇩🇰',leagues:{'den.1':'Danish Superliga'}},
+   {code:'NOR',name:'Norway',flag:'🇳🇴',leagues:{'nor.1':'Eliteserien'}},
+   {code:'SWE',name:'Sweden',flag:'🇸🇪',leagues:{'swe.1':'Allsvenskan'}},
+   {code:'FIN',name:'Finland',flag:'🇫🇮',leagues:{'fin.1':'Veikkausliiga'}},
+   {code:'CZE',name:'Czechia',flag:'🇨🇿',leagues:{'cze.1':'Czech First League'}},
+   {code:'GRE',name:'Greece',flag:'🇬🇷',leagues:{'gre.1':'Greek Super League'}},
+   {code:'RUS',name:'Russia',flag:'🇷🇺',leagues:{'rus.1':'Russian Premier League'}},
+   {code:'ROU',name:'Romania',flag:'🇷🇴',leagues:{'rou.1':'Liga 1'}},
+   {code:'ISR',name:'Israel',flag:'🇮🇱',leagues:{'isr.1':'Israeli Premier League'}},
+   {code:'IRL',name:'Ireland',flag:'🇮🇪',leagues:{'irl.1':'Irish Premier Division'}},
+   {code:'WAL',name:'Wales',flag:'🏴󠁧󠁢󠁷󠁬󠁳󠁿',leagues:{'wal.1':'Welsh Premier League'}},
+   {code:'NIR',name:'Northern Ireland',flag:'🇬🇧',leagues:{'nir.1':'Northern Irish Premiership'}},
+   {code:'KEN',name:'Kenya',flag:'🇰🇪',leagues:{'ken.1':'Kenya Premier League'}},
+   {code:'RSA',name:'South Africa',flag:'🇿🇦',leagues:{'rsa.1':'South African Premiership'}},
+   {code:'NGA',name:'Nigeria',flag:'🇳🇬',leagues:{'nga.1':'Nigeria Premier League'}},
+   {code:'GHA',name:'Ghana',flag:'🇬🇭',leagues:{'gha.1':'Ghana Premier League'}},
+   {code:'ZAM',name:'Zambia',flag:'🇿🇲',leagues:{'zam.1':'Zambian Super League'}},
+   {code:'ZIM',name:'Zimbabwe',flag:'🇿🇼',leagues:{'zim.1':'Zimbabwe Premier Soccer League'}},
+   {code:'UGA',name:'Uganda',flag:'🇺🇬',leagues:{'uga.1':'Ugandan Premier League'}},
+   {code:'USA',name:'USA',flag:'🇺🇸',leagues:{'usa.1':'MLS'}},
+   {code:'MEX',name:'Mexico',flag:'🇲🇽',leagues:{'mex.1':'Liga MX'}},
+   {code:'BRA',name:'Brazil',flag:'🇧🇷',leagues:{'bra.1':'Brasileirao'}},
+   {code:'ARG',name:'Argentina',flag:'🇦🇷',leagues:{'arg.1':'Primera Division'}},
+   {code:'CHI',name:'Chile',flag:'🇨🇱',leagues:{'chi.1':'Chilean Primera Division'}},
+   {code:'COL',name:'Colombia',flag:'🇨🇴',leagues:{'col.1':'Colombian Primera A'}},
+   {code:'PER',name:'Peru',flag:'🇵🇪',leagues:{'per.1':'Peruvian Liga 1'}},
+   {code:'URU',name:'Uruguay',flag:'🇺🇾',leagues:{'uru.1':'Uruguayan Primera Division'}},
+   {code:'PAR',name:'Paraguay',flag:'🇵🇾',leagues:{'par.1':'Paraguayan Primera Division'}},
+   {code:'ECU',name:'Ecuador',flag:'🇪🇨',leagues:{'ecu.1':'LigaPro Ecuador'}},
+   {code:'BOL',name:'Bolivia',flag:'🇧🇴',leagues:{'bol.1':'Bolivian Liga Profesional'}},
+   {code:'VEN',name:'Venezuela',flag:'🇻🇪',leagues:{'ven.1':'Venezuelan Primera Division'}},
+   {code:'CRC',name:'Costa Rica',flag:'🇨🇷',leagues:{'crc.1':'Costa Rican Primera Division'}},
+   {code:'HON',name:'Honduras',flag:'🇭🇳',leagues:{'hon.1':'Honduran Liga Nacional'}},
+   {code:'GUA',name:'Guatemala',flag:'🇬🇹',leagues:{'gua.1':'Guatemalan Liga Nacional'}},
+   {code:'JAM',name:'Jamaica',flag:'🇯🇲',leagues:{'jam.1':'Jamaican Premier League'}},
+   {code:'JPN',name:'Japan',flag:'🇯🇵',leagues:{'jpn.1':'J.League'}},
+   {code:'CHN',name:'China',flag:'🇨🇳',leagues:{'chn.1':'Chinese Super League'}},
+   {code:'AUS',name:'Australia',flag:'🇦🇺',leagues:{'aus.1':'A-League Men'}},
+   {code:'IND',name:'India',flag:'🇮🇳',leagues:{'ind.1':'Indian Super League'}},
+   {code:'THA',name:'Thailand',flag:'🇹🇭',leagues:{'tha.1':'Thai League 1'}},
+   {code:'IDN',name:'Indonesia',flag:'🇮🇩',leagues:{'idn.1':'Indonesian Super League'}},
+   {code:'MYS',name:'Malaysia',flag:'🇲🇾',leagues:{'mys.1':'Malaysian Super League'}},
+   {code:'INT',name:'International',flag:'🌍',leagues:{'uefa.champions':'UEFA Champions League','uefa.europa':'UEFA Europa League','uefa.europa.conf':'UEFA Conference League','uefa.nations':'UEFA Nations League','uefa.euro':'UEFA Euro','uefa.wchampions':"UEFA Women's Champions League",'fifa.world':'FIFA World Cup','fifa.wwc':"FIFA Women's World Cup",'fifa.friendly':'International Friendly','fifa.worldq.uefa':'World Cup Qualifying UEFA','fifa.worldq.caf':'World Cup Qualifying CAF','fifa.worldq.afc':'World Cup Qualifying AFC','fifa.worldq.concacaf':'World Cup Qualifying Concacaf','fifa.worldq.conmebol':'World Cup Qualifying CONMEBOL','caf.champions':'CAF Champions League','caf.confed':'CAF Confederation Cup','caf.nations':'Africa Cup of Nations','afc.champions':'AFC Champions League Elite','concacaf.gold':'Concacaf Gold Cup','conmebol.libertadores':'Copa Libertadores','conmebol.sudamericana':'Copa Sudamericana'}}
+  ];
+  
+const sportCache = new Map();
+async function sportCached(key, ttl, fn) {
+  const hit = sportCache.get(key);
+  if (hit && Date.now() - hit.t < ttl) return hit.d;
+  const d = await fn();
+  sportCache.set(key, { t: Date.now(), d });
+  return d;
+}
+function fbTeam(c) {
+  const t = (c && c.team) || {};
+  return { id: t.id || null, name: t.displayName || t.name || null, abbreviation: t.abbreviation || null,
+    logo: t.logo || (t.logos && t.logos[0] && t.logos[0].href) || null,
+    score: c && c.score != null ? Number(c.score) : null, winner: !!(c && c.winner) };
+}
+function fbEvent(e, slug, leagueName) {
+  const comp = (e.competitions || [])[0] || {};
+  const st = (comp.status && comp.status.type) || (e.status && e.status.type) || {};
+  const cs = comp.competitors || [];
+  const home = cs.find((c) => c.homeAway === "home") || cs[0];
+  const away = cs.find((c) => c.homeAway === "away") || cs[1];
+  return { id: e.id, name: e.name || null, date: e.date || comp.date || null,
+    league: leagueName, leagueSlug: slug,
+    status: { state: st.state || null, detail: st.detail || null, shortDetail: st.shortDetail || null,
+      completed: !!st.completed, clock: (comp.status && comp.status.displayClock) || null },
+    live: st.state === "in", finished: st.state === "post",
+    minute: (comp.status && comp.status.displayClock) || null,
+    home: fbTeam(home), away: fbTeam(away) };
+}
+async function fbScoreboard(slug, leagueName, date) {
+  const q = date ? "?dates=" + String(date).replace(/-/g, "") : "";
+  const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard${q}`,
+    { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error("scoreboard HTTP " + r.status);
+  const d = await r.json();
+  return (d.events || []).map((e) => fbEvent(e, slug, leagueName));
+}
+async function fbCategories(date, countryCode) {
+  const list = countryCode
+    ? SPORT_COUNTRIES.filter((c) => c.code === countryCode)
+    : SPORT_COUNTRIES;
+  const jobs = [];
+  for (const c of list) for (const [slug, name] of Object.entries(c.leagues)) jobs.push({ c, slug, name });
+  const byLeague = new Map();
+  let i = 0;
+  async function worker() {
+    while (i < jobs.length) {
+      const j = jobs[i++];
+      try { byLeague.set(j.slug, await fbScoreboard(j.slug, j.name, date)); }
+      catch { byLeague.set(j.slug, []); }
+    }
+  }
+  await Promise.all(Array.from({ length: 30 }, worker));
+  const categories = list.map((c) => {
+    const leagues = Object.entries(c.leagues).map(([slug, name]) => {
+      const matches = (byLeague.get(slug) || []).sort((a, b) =>
+        (b.live - a.live) || String(a.date).localeCompare(String(b.date)));
+      return { slug, name, count: matches.length, matches,
+        standings: `/api/sports/standings?league=${slug}` };
+    });
+    return { code: c.code, name: c.name, flag: c.flag,
+      count: leagues.reduce((a, l) => a + l.count, 0), leagues };
+  });
+  return { success: true, source: "cinemax-fallback", date, country: countryCode || "all",
+    count: categories.reduce((a, c) => a + c.count, 0), categories };
+}
+async function fbStandings(league) {
+  const r = await fetch(`https://site.api.espn.com/apis/v2/sports/soccer/${league}/standings`,
+    { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error("standings HTTP " + r.status);
+  const d = await r.json();
+  const groups = (d.children || []).map((g) => ({ name: g.name,
+    table: (((g.standings || {}).entries) || []).map((e, idx) => {
+      const stat = (n) => { const x = (e.stats || []).find((s) => s.name === n); return x ? x.value : null; };
+      return { position: idx + 1,
+        team: { id: e.team && e.team.id, name: e.team && e.team.displayName,
+          logo: (e.team && e.team.logos && e.team.logos[0] && e.team.logos[0].href) || null },
+        played: stat("gamesPlayed"), won: stat("wins"), drawn: stat("ties"), lost: stat("losses"),
+        goalDifference: stat("pointDifferential"), points: stat("points"),
+        note: (e.note && e.note.description) || null };
+    }) }));
+  const name = (SPORT_COUNTRIES.flatMap((c) => Object.entries(c.leagues)).find(([s]) => s === league) || [])[1] || league;
+  return { success: true, source: "cinemax-fallback", league, name: d.name || name, groups };
+}
+function stripTags(x) { return String(x || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(); }
+async function fbNews() {
+  const feeds = [["https://feeds.bbci.co.uk/sport/football/rss.xml", "BBC Sport"],
+    ["https://www.skysports.com/rss/12040", "Sky Sports"]];
+  const out = [];
+  await Promise.allSettled(feeds.map(async ([url, source]) => {
+    const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return;
+    const xml = await r.text();
+    for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+      const b = m[1];
+      const g = (t) => { const x = b.match(new RegExp("<" + t + "[^>]*>([\\s\\S]*?)</" + t + ">"));
+        return x ? stripTags(x[1].replace(/<!\[CDATA\[|\]\]>/g, "")) : null; };
+      const img = (b.match(/<media:thumbnail[^>]+url="([^"]+)"/) || b.match(/<enclosure[^>]+url="([^"]+)"/) || [])[1] || null;
+      const title = g("title"); if (!title) continue;
+      out.push({ id: crypto.createHash("sha256").update(g("link") || title).digest("hex").slice(0, 16),
+        title, description: g("description"),
+        published: g("pubDate") ? new Date(g("pubDate")).toISOString() : null,
+        image: img, source, url: g("link") });
+    }
+  }));
+  out.sort((a, b) => String(b.published).localeCompare(String(a.published)));
+  return { success: true, source: "cinemax-fallback", count: out.length, articles: out.slice(0, 30) };
+}
+async function sportsFallback(req, res, p) {
+  const u = new URL(req.url, "http://x");
+  try {
+    if (p === "/api/sports-fallback/categories") {
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(u.searchParams.get("date") || "")
+        ? u.searchParams.get("date") : new Date().toISOString().slice(0, 10);
+      const cc = (u.searchParams.get("country") || "").toUpperCase();
+      if (cc && !SPORT_COUNTRIES.some((c) => c.code === cc))
+        return sendJson(res, 404, { success: false, error: "country not found" });
+      const d = await sportCached(`cats:${date}:${cc}`, 120000, () => fbCategories(date, cc || null));
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300", "x-sports-source": "fallback" });
+      return res.end(JSON.stringify(d));
+    }
+    if (p === "/api/sports-fallback/standings") {
+      const league = (u.searchParams.get("league") || "eng.1").toLowerCase();
+      if (!SPORT_COUNTRIES.some((c) => league in c.leagues))
+        return sendJson(res, 404, { success: false, error: "league not found" });
+      const d = await sportCached(`stand:${league}`, 1800000, () => fbStandings(league));
+      return sendJson(res, 200, d);
+    }
+    if (p === "/api/sports-fallback/news") {
+      const d = await sportCached("news", 900000, fbNews);
+      return sendJson(res, 200, d);
+    }
+    return sendJson(res, 404, { success: false, error: "Not found" });
+  } catch (e) {
+    return sendJson(res, 502, { success: false, error: "Sports fallback did not answer: " + e.message });
+  }
+}
+
 // --- admin login / stats ---
 async function adminLogin(req, res) {
   const { email, password } = await readBody(req);
@@ -397,6 +601,7 @@ function handler(req, res) {
   if (p === "/api/admin/logout" && req.method === "POST") return void adminLogout(req, res);
   if (p.startsWith("/api/v1/") && req.method === "GET") return void proxyV1(req, res);
   if (p === "/api/bera" && req.method === "GET") return void proxyBera(req, res);
+  if (p.startsWith("/api/sports-fallback/") && req.method === "GET") return void sportsFallback(req, res, p);
   if (p === "/api/stream" && (req.method === "GET" || req.method === "HEAD")) return void proxyBeraStream(req, res);
   if (p === "/api/source" && req.method === "GET") return sendJson(res, 200, { success: true, primary: "bera-api", beraApi: BERA_API, keyMode: BERA_API_KEY ? "premium" : "test-fallback", fallback: CX_API_KEY ? "cinemax-api" : null, apk: "https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk", apkVersion: "1.3.28" });
   if (p === "/proxy") {

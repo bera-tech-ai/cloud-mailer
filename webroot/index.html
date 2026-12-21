@@ -118,6 +118,46 @@ td img{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-ri
 .apkbanner .btn{margin-left:auto}
 pre{white-space:pre-wrap;word-break:break-word;background:#05080f;border:1px solid var(--line);padding:15px;border-radius:14px;max-height:480px;overflow:auto;font-size:12px;color:#a5b4d4}
 footer{border-top:1px solid var(--line);padding:24px 16px 110px;color:var(--mut);text-align:center;font-size:13px;line-height:1.7}
+
+.sportbar{display:flex;gap:7px;align-items:center;overflow:auto;padding:2px 2px 12px;scrollbar-width:none}.sportbar::-webkit-scrollbar{display:none}
+.sportbar input[type=search]{flex:1 1 160px;min-width:140px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 14px;outline:none}
+.sportbar input[type=date]{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 12px;color-scheme:dark}
+.sumline{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 14px}
+.sumline span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:800;color:var(--mut)}
+.sumline b{color:var(--text)}
+.sportlayout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
+.countries{position:sticky;top:118px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;overflow:hidden;max-height:calc(100vh - 140px);overflow-y:auto}
+.countries h3{margin:0;padding:11px 14px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);border-bottom:1px solid var(--line)}
+.countries button{display:flex;width:100%;gap:8px;align-items:center;background:none;border:0;border-bottom:1px solid #12203a;padding:9px 14px;cursor:pointer;text-align:left;font-size:13.5px;font-weight:700;color:var(--mut)}
+.countries button:hover{background:var(--rowh);color:var(--text)}
+.countries button.on{background:var(--red);color:#fff}
+.countries .cnt{margin-left:auto;font-size:11.5px;opacity:.85}
+.chead{display:flex;align-items:center;gap:9px;padding:12px 14px 4px;font-weight:900;font-size:16px}
+.chead .cnt{margin-left:auto;color:var(--mut);font-size:12px;font-weight:700}
+.lhead{display:flex;align-items:center;gap:8px;padding:9px 14px;background:linear-gradient(90deg,#16243c,#0e1622);border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-weight:900;font-size:13.5px;color:#dbe7f5}
+.lhead .cnt{color:var(--mut);font-size:11.5px;font-weight:700}
+.lhead a{margin-left:auto;color:#fda4af;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap}
+@media(max-width:860px){.sportlayout{grid-template-columns:minmax(0,1fr)}.countries{display:none}}
+@media(min-width:861px){#ctrypills{display:none}}
+
+.matchgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
+.mcard{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer}
+.mcard:hover{border-color:#2c3f63;background:var(--rowh)}
+.mcard .cl{color:var(--mut);font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;display:flex;gap:6px;align-items:center}
+.mcard .cl .when{margin-left:auto;color:#fda4af;text-transform:none;letter-spacing:0}
+.mcard .teams{margin-top:9px;display:grid;gap:7px}
+.mcard .trow{display:flex;align-items:center;gap:9px;font-weight:700;font-size:14.5px;min-width:0}
+.mcard .trow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcard .trow b{margin-left:auto;font-size:15px}
+.mcard .trow.lose{color:var(--mut)}
+.mcard img,.mcard .ph{width:24px;height:24px;object-fit:contain;flex:0 0 24px}
+details.country{background:var(--panel2);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+details.country summary{cursor:pointer;padding:13px 14px;font-weight:900;font-size:15px;list-style:none;display:flex;gap:9px;align-items:center}
+details.country summary::-webkit-details-marker{display:none}
+details.country summary .cnt{margin-left:auto;color:var(--mut);font-size:12px}
+details.country summary:after{content:'›';color:var(--mut);font-size:20px}
+details.country[open] summary:after{transform:rotate(90deg)}
+@media(max-width:520px){.matchgrid{grid-template-columns:minmax(0,1fr)}}
 .bottomnav{display:none}
 @media(max-width:760px){
  .topnav{display:none}.apkbtn{padding:7px 10px;font-size:12.5px;flex:0 0 auto}.logo{font-size:18px}.mark{width:30px;height:30px}.hwrap{gap:8px;padding:10px 10px}.srcbar{padding:0 10px 8px;font-size:11.5px}
@@ -244,7 +284,7 @@ async function viewHome(){
     for(const r of m.rows.slice(0,4))html+=rail(r.title,r.items.slice(0,20));
   }else html+=`<div class="empty"><b>Movies unavailable</b>${esc(movies.reason.message)}</div>`;
   if(sports.status==='fulfilled'&&sports.value.matches.length){
-    html+=`<section class="section"><h2>⚽ Football ${sports.value.liveCount?'· '+sports.value.liveCount+' live':''}</h2>${groupedMatches(sports.value.matches.slice(0,14))}</section>`;
+    html+=`<section class="section"><h2>⚽ Football Today · ${sports.value.matches.length} matches ${sports.value.liveCount?'· '+sports.value.liveCount+' live':''}</h2>${sports.value.categories?.length?groupedCategories(sports.value.categories,14):groupedMatches(sports.value.matches.slice(0,14))}<div class="actions"><button class="btn ghost small" onclick="location.hash='#/sports'">All matches today ›</button></div></section>`;
   }
   html+=apkBanner;
   if(movies.status==='fulfilled')for(const r of movies.value.rows.slice(4,8))html+=rail(r.title,r.items.slice(0,20));
@@ -391,7 +431,7 @@ async function downloadTitle(){
 }
 
 // ---------- Sports ----------
-let sportDate=new Date().toLocaleDateString('en-CA'),sportLeague='all',sportTab='matches',sportCountry='all',leaguesCache=null,countriesCache=null;
+let sportDate=new Date().toLocaleDateString('en-CA'),sportLeague='all',sportTab='matches',sportCountry='all',sportLiveOnly=false,sportQuery='',sportView='today',leaguesCache=null,countriesCache=null,lastSports=null;
 const todayISO=(off=0)=>{const d=new Date();d.setDate(d.getDate()+off);return d.toLocaleDateString('en-CA')};
 const fmtTime=iso=>{if(!iso)return'';const d=new Date(iso);return isNaN(d)?'':d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
 const fmtDay=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})};
@@ -414,64 +454,170 @@ function matchRow(m){
   <div class="team ${ft&&as<hs?'lose':''}">${logoImg(a,an)}<span>${esc(an)}</span></div>
   <button class="watch" title="Watch" onclick="event.stopPropagation();location.hash='#/watch/${m.id}?home=${encodeURIComponent(hn)}&away=${encodeURIComponent(an)}${m.legacy?'&legacy=1':''}'">▶</button></div>`;
 }
+function matchVisible(m){
+  if(sportLiveOnly&&!m.live)return false;
+  if(sportQuery){const q=sportQuery.toLowerCase();
+    return ((m.home?.name||'')+' '+(m.away?.name||'')+' '+(m.league||'')).toLowerCase().includes(q)}
+  return true;
+}
+function groupedCategories(categories,limit=0){
+  let shown=0;const out=[];
+  for(const c of categories||[]){
+    if(sportCountry!=='all'&&c.code!==sportCountry)continue;
+    const leagues=[];
+    for(const l of c.leagues||[]){
+      if(sportLeague!=='all'&&l.slug!==sportLeague)continue;
+      let list=(l.matches||[]).filter(matchVisible)
+        .map(m=>({...m,league:l.name,leagueSlug:l.slug,country:{code:c.code,name:c.name,flag:c.flag}}));
+      if(limit){list=list.slice(0,Math.max(0,limit-shown));shown+=list.length}
+      if(list.length)leagues.push({l,list});
+      if(limit&&shown>=limit)break;
+    }
+    if(!leagues.length)continue;
+    const total=leagues.reduce((a,x)=>a+x.list.length,0);
+    out.push(`<section class="group"><div class="chead">${esc(c.flag||'🌍')} ${esc(c.name)}<span class="cnt">${total} match${total>1?'es':''}</span></div>
+    ${leagues.map(({l,list})=>`<div class="lhead">⚽ ${esc(l.name)}<span class="cnt">${list.length}</span>
+      <a onclick="openStandings('${esc(l.slug)}')">Table ›</a></div>${list.map(matchRow).join('')}`).join('')}</section>`);
+    if(limit&&shown>=limit)break;
+  }
+  return out.length?out.join(''):
+    '<div class="empty"><b>No matches</b>Nothing for this date/filter — try All countries, another date, or watch a live channel.</div>';
+}
 function groupedMatches(matches){
   if(!matches?.length)return '<div class="empty"><b>No matches</b>Nothing here right now — try another date or watch a live channel.</div>';
-  const groups=new Map();
-  for(const m of matches){const k=m.league||'Football';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(m)}
-  return [...groups.entries()].map(([name,list])=>`<section class="group">
-  <div class="ghead">⚽ ${esc(name)}<span class="cnt">${list.length} match${list.length>1?'es':''}</span></div>
-  ${list.map(matchRow).join('')}</section>`).join('');
+  const cats=new Map();
+  for(const m of matches){
+    const code=m.country?.code||'INT',name=m.country?.name||'Football',flag=m.country?.flag||'⚽';
+    if(!cats.has(code))cats.set(code,{code,name,flag,leagues:new Map()});
+    const lg=m.league||'Football',slug=m.leagueSlug||'eng.1';
+    const leagues=cats.get(code).leagues;
+    if(!leagues.has(slug))leagues.set(slug,{slug,name:lg,matches:[]});
+    leagues.get(slug).matches.push(m);
+  }
+  return groupedCategories([...cats.values()].map(c=>({...c,leagues:[...c.leagues.values()]})));
 }
+window.openStandings=slug=>{sportLeague=slug;location.hash='#/standings'};
+const LEAGUE_RANK={'eng.1':0,'uefa.champions':1,'esp.1':2,'ita.1':3,'ger.1':4,'fra.1':5,'uefa.europa':6,'por.1':7,'tur.1':8,'ksa.1':9,'ned.1':10,'ken.1':11,'uefa.europa.conf':12,'esp.2':13,'eng.2':14};
+function flatMatches(categories){
+  const all=[];
+  for(const c of categories||[]){
+    if(sportCountry!=='all'&&c.code!==sportCountry)continue;
+    for(const l of c.leagues||[]){
+      if(sportLeague!=='all'&&l.slug!==sportLeague)continue;
+      for(const m of l.matches||[])if(matchVisible(m))
+        all.push({...m,league:l.name,leagueSlug:l.slug,country:{code:c.code,name:c.name,flag:c.flag}});
+    }
+  }
+  all.sort((a,b)=>(b.live-a.live)||(a.finished-b.finished)||
+    String(a.date).localeCompare(String(b.date))||
+    ((LEAGUE_RANK[a.leagueSlug]??99)-(LEAGUE_RANK[b.leagueSlug]??99)));
+  if(!all.length)return '<div class="empty"><b>No matches</b>Nothing for this date/filter — try All countries or another date.</div>';
+  return `<div class="matchgrid">${all.map(m=>{
+    const h=m.home||{},a=m.away||{},hn=h.name||'Home',an=a.name||'Away';
+    const show=m.live||m.finished;
+    const when=m.live?('● LIVE '+(m.minute||m.clock||'')):m.finished?('FT · '+fmtTime(m.date)):(fmtTime(m.date)+' · '+fmtDay(m.date));
+    const link=`#/match/${m.id}?league=${encodeURIComponent(m.leagueSlug||'eng.1')}&home=${encodeURIComponent(hn)}&away=${encodeURIComponent(an)}`;
+    return `<article class="mcard" onclick="location.hash='${link}'">
+    <div class="cl"><span>${esc(m.country.flag||'')} ${esc(m.country.name)} • ${esc(m.league)}</span><span class="when">${esc(when)}</span></div>
+    <div class="teams">
+      <div class="trow ${m.finished&&h.score<a.score?'lose':''}">${logoImg(h,hn)}<span>${esc(hn)}</span><b>${show?(h.score??''):''}</b></div>
+      <div class="trow ${m.finished&&a.score<h.score?'lose':''}">${logoImg(a,an)}<span>${esc(an)}</span><b>${show?(a.score??''):''}</b></div>
+    </div></article>`}).join('')}</div>`;
+}
+function countriesAccordion(categories){
+  const list=(categories||[]).filter(c=>sportCountry==='all'||c.code===sportCountry);
+  if(!list.length)return '<div class="empty"><b>No countries</b>Try All countries.</div>';
+  return list.map(c=>{
+    const leagues=(c.leagues||[]).filter(l=>sportLeague==='all'||l.slug===sportLeague);
+    const total=leagues.reduce((a,l)=>a+(l.matches||[]).filter(matchVisible).length,0);
+    return `<details class="country" ${total?'open':''}>
+    <summary>${esc(c.flag||'🌍')} ${esc(c.name)}<span class="cnt">${total} match${total===1?'':'es'} · ${leagues.length} league${leagues.length===1?'':'s'}</span></summary>
+    ${leagues.map(l=>{const ms=(l.matches||[]).filter(matchVisible)
+      .map(m=>({...m,league:l.name,leagueSlug:l.slug,country:{code:c.code,name:c.name,flag:c.flag}}));
+      return `<div class="lhead">⚽ ${esc(l.name)}<span class="cnt">${ms.length}</span><a onclick="openStandings('${esc(l.slug)}')">Table ›</a></div>
+      ${ms.length?ms.map(matchRow).join(''):'<div class="mrow" style="grid-template-columns:minmax(0,1fr);cursor:default;color:var(--mut)">No matches on this date</div>'}`}).join('')}
+    </details>`}).join('');
+}
+window.setSportView=v=>{sportView=v;viewSports()};
+
 const normLegacyMatch=m=>({
   id:m.id,league:m.league||'Football',date:m.startTime?new Date(m.startTime).toISOString():'',
   live:!!m.live,finished:!!m.ended,legacy:true,
   home:{name:m.team1?.name||'Home',logo:m.team1?.avatar||'',score:m.team1?.score},
   away:{name:m.team2?.name||'Away',logo:m.team2?.avatar||'',score:m.team2?.score}});
+function normCategories(d,src){
+  const categories=d.categories||[];
+  const matches=[];
+  for(const c of categories)for(const l of c.leagues||[])
+    for(const m of l.matches||[])matches.push({...m,league:l.name,leagueSlug:l.slug,
+      country:{code:c.code,name:c.name,flag:c.flag}});
+  matches.sort((a,b)=>(b.live-a.live)||String(a.date).localeCompare(String(b.date)));
+  return {src,categories,matches,liveCount:matches.filter(m=>m.live).length,
+    countryCount:categories.filter(c=>c.count>0).length,
+    leagueCount:categories.reduce((a,c)=>a+(c.leagues||[]).filter(l=>l.count>0).length,0)};
+}
 async function sportsData(){
+  // Betika-style Today: ALL matches, every country/league, grouped.
+  // Primary: Bera API categories. Fallback: same-shape grouped catalogue.
   try{
-    const lg=sportLeague!=='all'?'&league='+sportLeague:'';
-    const [live,fix,res]=await Promise.allSettled([
-      bera('/api/sports/live',20000),
-      bera(`/api/sports/fixtures?date=${sportDate}${lg}`),
-      bera(`/api/sports/results?date=${sportDate}${lg}`)]);
-    if(live.status==='rejected'&&fix.status==='rejected')throw fix.reason;
-    const seen=new Set(),all=[];
-    for(const d of [live.value,fix.value,res.value])for(const m of (d?.matches||[])){
-      if(seen.has(m.id))continue;seen.add(m.id);all.push(m)}
-    all.sort((a,b)=>(b.live-a.live)||String(a.date).localeCompare(String(b.date)));
-    return {src:'bera',matches:all,liveCount:all.filter(m=>m.live).length};
+    const d=await bera(`/api/sports/categories?date=${sportDate}`,60000);
+    setSource('Powered by Bera API · all matches today, grouped by country & league');
+    return normCategories(d,'bera');
   }catch(e){
-    const home=await legacy('/api/v1/sports/home',30000);
-    const matches=(home.matches||[]).map(normLegacyMatch);
-    return {src:'legacy',matches,liveCount:matches.filter(m=>m.live).length};
+    try{
+      const d=await fetchJson(`/api/sports-fallback/categories?date=${sportDate}`,60000);
+      setSource('Bera API key unavailable right now — fallback catalogue active, all matches today, country and league on every card');
+      return normCategories(d,'fallback');
+    }catch(e2){
+      const home=await legacy('/api/v1/sports/home',30000);
+      const matches=(home.matches||[]).map(normLegacyMatch);
+      return {src:'legacy',categories:[],matches,liveCount:matches.filter(m=>m.live).length,
+        countryCount:matches.length?1:0,leagueCount:matches.length?1:0};
+    }
   }
 }
 async function getLeagues(){
   if(leaguesCache)return leaguesCache;
   try{leaguesCache=(await bera('/api/sports/leagues',3600000)).leagues||[]}
   catch(e){
-    try{const d=await legacy('/api/v1/sports/leagues',3600000);
-      leaguesCache=(Array.isArray(d)?d:(d.leagues||[])).map(l=>({slug:String(l.id||l.leagueId||''),name:l.name||l.title||'',legacy:true}));}
+    try{const d=await fetchJson(`/api/sports-fallback/categories?date=${sportDate}`,3600000);
+      leaguesCache=(d.categories||[]).flatMap(c=>(c.leagues||[]).map(l=>({slug:l.slug,name:l.name,country:{code:c.code,name:c.name,flag:c.flag},count:l.count})));
+      countriesCache=(d.categories||[]).map(c=>({code:c.code,name:c.name,flag:c.flag,count:c.count,leagueCount:(c.leagues||[]).length}));}
     catch(e2){leaguesCache=[]}
   }
   return leaguesCache;
 }
 function datePills(){
   const days=[[-1,'Yesterday'],[0,'Today'],[1,'Tomorrow']];
-  return `<div class="pills">${days.map(([off,label])=>{const iso=todayISO(off);
+  const shift=n=>{const d=new Date(sportDate+'T12:00:00');d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA')};
+  return `<div class="sportbar">
+  <button class="pill" onclick="setSportDate('${shift(-1)}')" aria-label="Previous day">‹</button>
+  ${days.map(([off,label])=>{const iso=todayISO(off);
     return `<button class="pill ${sportDate===iso?'on':''}" onclick="setSportDate('${iso}')">${label}</button>`}).join('')}
-  <input type="date" value="${sportDate}" onchange="setSportDate(this.value)" style="background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 12px;color-scheme:dark" aria-label="Pick a date"></div>`;
+  <button class="pill" onclick="setSportDate('${shift(1)}')" aria-label="Next day">›</button>
+  <input type="date" value="${sportDate}" onchange="setSportDate(this.value)" aria-label="Pick a date">
+  <button class="pill ${sportLiveOnly?'on':''}" onclick="setSportLive()">${sportLiveOnly?'● Live only':'○ Live only'}</button>
+  <input type="search" placeholder="Search team or league…" value="${esc(sportQuery)}" oninput="setSportQuery(this.value)" aria-label="Search matches">
+  </div>`;
 }
 window.setSportDate=iso=>{if(iso){sportDate=iso;viewSports()}};
 window.setSportLeague=s=>{sportLeague=s;viewSports()};
 window.setSportTab=t=>{sportTab=t;viewSports()};
 window.setSportCountry=c=>{sportCountry=c;sportLeague='all';viewSports()};
+window.setSportLive=()=>{sportLiveOnly=!sportLiveOnly;viewSports()};
+window.setSportQuery=q=>{sportQuery=q;const v=document.getElementById('sportlist');
+  if(v&&lastSports)v.innerHTML=sportView==='countries'?countriesAccordion(lastSports.categories):flatMatches(lastSports.categories)};
 async function getCountries(){if(countriesCache)return countriesCache;
- try{countriesCache=(await bera('/api/sports/countries',3600000)).countries||[]}catch(e){countriesCache=[]}return countriesCache}
+ try{countriesCache=(await bera('/api/sports/countries',3600000)).countries||[]}catch(e){await getLeagues();countriesCache=countriesCache||[]}return countriesCache}
 function sportTabs(){return `<div class="pills">${[['matches','⚽ Matches'],['news','📰 News'],['highlights','🎬 Highlights'],['replays','⏪ Replays']].map(([t,l])=>`<button class="pill ${sportTab===t?'on':''}" onclick="setSportTab('${t}')">${l}</button>`).join('')}</div>`}
 async function sportMedia(tab){
  const lg=sportLeague!=='all'?'?league='+encodeURIComponent(sportLeague):'';
- const d=await bera(`/api/sports/${tab}${lg}`,120000);
+ let d;
+ try{d=await bera(`/api/sports/${tab}${lg}`,120000)}
+ catch(e){
+   if(tab==='news')d=await fetchJson('/api/sports-fallback/news',120000);
+   else return `<div class="empty"><b>${tab==='highlights'?'Highlights':'Replays'} unavailable right now</b>Bera API key is being reconnected — Matches and News still work. Try again shortly.</div>`;
+ }
  if(tab==='news'){const items=d.articles||d.news||d.items||[];
   if(!items.length)return '<div class="empty"><b>No news</b>Try another league.</div>';
   return items.map(a=>`<a class="group" style="display:flex;gap:12px;padding:12px;text-decoration:none;color:inherit" href="${esc(a.url||a.link||'#')}" target="_blank" rel="noopener">
@@ -488,34 +634,58 @@ async function sportMedia(tab){
   <b>${esc(v.title||'')}</b><div class="meta">${esc(v.channel||'')}</div></section>`}).join('')}
 async function viewSports(){
   heroEl.innerHTML='';
-  app.innerHTML=`<h1 class="page">⚽ Sports</h1><p class="sub">Live scores, fixtures, results, standings, news, highlights, replays and match streams.</p>
-  ${sportTabs()}${sportTab==='matches'?datePills():''}<div id="ctrypills"></div><div id="lgpills"></div><div id="v">${skelRows(6)}</div>`;
-  const [leagues,countries]=await Promise.all([getLeagues(),getCountries()]);
-  const cEl=document.getElementById('ctrypills');
-  if(cEl&&countries.length)cEl.innerHTML=`<div class="pills">
-    <button class="pill ${sportCountry==='all'?'on':''}" onclick="setSportCountry('all')">🌍 All countries</button>
-    ${countries.map(c=>`<button class="pill ${sportCountry===c.code?'on':''}" onclick="setSportCountry('${esc(c.code)}')">${esc(c.flag||'')} ${esc(c.name)}</button>`).join('')}</div>`;
-  const shown=sportCountry==='all'?leagues:leagues.filter(l=>l.country===sportCountry||l.countryCode===sportCountry);
-  document.getElementById('lgpills').innerHTML=`<div class="pills">
-    <button class="pill ${sportLeague==='all'?'on':''}" onclick="setSportLeague('all')">All leagues</button>
-    ${shown.map(l=>`<button class="pill ${sportLeague===l.slug?'on':''}" onclick="setSportLeague('${esc(l.slug)}')">${esc(l.name)}</button>`).join('')}
-    <button class="pill" onclick="location.hash='#/standings'">🏆 Standings</button>
-    <button class="pill" onclick="location.hash='#/live'">📺 Sports TV</button></div>`;
+  const isToday=sportDate===todayISO(0);
+  app.innerHTML=`<h1 class="page">⚽ Sports ${sportTab==='matches'?(isToday?'· Today':'· '+fmtDay(sportDate)):''}</h1>
+  <p class="sub">${sportTab==='matches'?'All matches — every country and league in one list, like Betika. Spain, Portugal, Turkey, Saudi and the rest, no league selected needed.':'News, highlights and replays.'}</p>
+  ${sportTabs()}${sportTab==='matches'?datePills():''}<div id="v">${skelRows(8)}</div>`;
   try{
     if(sportTab!=='matches'){
-      document.getElementById('v').innerHTML=await sportMedia(sportTab)+apkBanner;return}
-    const d=await sportsData();
-    document.getElementById('v').innerHTML=
-      `<p class="sub">${d.matches.length} matches · ${d.liveCount} live · ${fmtDay(sportDate)}</p>`+
-      groupedMatches(d.matches)+apkBanner;
+      const [leagues,countries]=await Promise.all([getLeagues(),getCountries()]);
+      const shown=sportCountry==='all'?leagues:leagues.filter(l=>(l.country?.code||l.country)===sportCountry);
+      document.getElementById('v').innerHTML=
+        `<div class="pills"><button class="pill ${sportCountry==='all'?'on':''}" onclick="setSportCountry('all')">🌍 All countries</button>
+        ${countries.map(c=>`<button class="pill ${sportCountry===c.code?'on':''}" onclick="setSportCountry('${esc(c.code)}')">${esc(c.flag||'')} ${esc(c.name)}</button>`).join('')}</div>
+        <div class="pills"><button class="pill ${sportLeague==='all'?'on':''}" onclick="setSportLeague('all')">All leagues</button>
+        ${shown.map(l=>`<button class="pill ${sportLeague===l.slug?'on':''}" onclick="setSportLeague('${esc(l.slug)}')">${esc(l.name)}</button>`).join('')}</div>`
+        +await sportMedia(sportTab)+apkBanner;return}
+    const d=await sportsData();lastSports=d;
+    const cats=d.categories||[];
+    const countries=cats.map(c=>({code:c.code,name:c.name,flag:c.flag,count:c.count}));
+    const leagues=cats.flatMap(c=>(c.leagues||[]).map(l=>({slug:l.slug,name:l.name,count:l.count,countryCode:c.code})));
+    const shown=sportCountry==='all'?leagues:leagues.filter(l=>l.countryCode===sportCountry);
+    document.getElementById('v').innerHTML=`
+    <div class="sumline"><span><b>${d.matches.length}</b> matches</span>
+      <span><b>${d.liveCount}</b> live</span><span><b>${d.countryCount}</b> countries</span>
+      <span><b>${d.leagueCount}</b> leagues</span><span>${esc(fmtDay(sportDate))}</span>
+      <span>${d.src==='bera'?'Bera API':'Fallback catalogue'}</span></div>
+<div class="pills">
+          <button class="pill ${sportView==='today'?'on':''}" onclick="setSportView('today')">📅 ${isToday?'Today':'Matches'} · all</button>
+          <button class="pill ${sportView==='countries'?'on':''}" onclick="setSportView('countries')">🌍 Countries</button>
+          <button class="pill" onclick="location.hash='#/standings'">🏆 Standings</button>
+          <button class="pill" onclick="location.hash='#/live'">📺 Sports TV</button>
+        </div>
+        <div class="pills">
+          <button class="pill ${sportCountry==='all'?'on':''}" onclick="setSportCountry('all')">🌍 All countries (${d.matches.length})</button>
+          ${countries.map(c=>`<button class="pill ${sportCountry===c.code?'on':''}" onclick="setSportCountry('${esc(c.code)}')">${esc(c.flag||'')} ${esc(c.name)}${c.count?' ('+c.count+')':''}</button>`).join('')}
+        </div>
+        <div class="pills">
+          <button class="pill ${sportLeague==='all'?'on':''}" onclick="setSportLeague('all')">All leagues</button>
+          ${shown.map(l=>`<button class="pill ${sportLeague===l.slug?'on':''}" onclick="setSportLeague('${esc(l.slug)}')">${esc(l.name)}${l.count?' ('+l.count+')':''}</button>`).join('')}
+        </div>
+        <div id="sportlist">${cats.length?(sportView==='countries'?countriesAccordion(cats):flatMatches(cats)):groupedMatches(d.matches)}</div>
+    `+apkBanner;
   }catch(e){document.getElementById('v').innerHTML=`<div class="empty"><b>Could not load ${sportTab}</b>${esc(e.message)}</div>`}
 }
 async function viewStandings(){
   heroEl.innerHTML='';
   const lg=sportLeague==='all'?'eng.1':sportLeague;
-  app.innerHTML=`<h1 class="page">🏆 Standings</h1><p class="sub">League table.</p><div id="v">${skelRows(8)}</div>`;
+  app.innerHTML=`<h1 class="page">🏆 Standings</h1><p class="sub">League table — pick any league.</p><div id="lgpills"></div><div id="v">${skelRows(8)}</div>`;
+  getLeagues().then(leagues=>{const el=document.getElementById('lgpills');if(el&&leagues.length)
+    el.innerHTML=`<div class="pills">${leagues.map(l=>`<button class="pill ${lg===l.slug?'on':''}" onclick="sportLeague='${esc(l.slug)}';viewStandings()">${esc(l.country?.flag||'')} ${esc(l.name)}</button>`).join('')}</div>`});
   try{
-    const d=await bera('/api/sports/standings?league='+encodeURIComponent(lg));
+    let d;
+    try{d=await bera('/api/sports/standings?league='+encodeURIComponent(lg))}
+    catch(e){d=await fetchJson('/api/sports-fallback/standings?league='+encodeURIComponent(lg),300000)}
     const g=(d.groups||[])[0];
     if(!g)throw new Error('No table');
     document.getElementById('v').innerHTML=`<p class="sub">${esc(d.name||g.name||'')}</p><div class="fulltable"><table>
