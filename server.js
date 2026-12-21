@@ -662,16 +662,24 @@ function hlsHostBlocked(host) {
   return false;
 }
 async function proxyHls(req, res) {
-  const target = new URL(req.url, "http://x").searchParams.get("url") || "";
+  const qs = new URL(req.url, "http://x").searchParams;
+  const target = qs.get("url") || "";
   let u;
   try { u = new URL(target); } catch { return sendJson(res, 400, { success: false, error: "bad url" }); }
   if (!/^https?:$/.test(u.protocol) || hlsHostBlocked(u.hostname)) {
     return sendJson(res, 403, { success: false, error: "host not allowed" });
   }
+  // Match-stream CDNs (aisports/aoneroom) 403 without the source Referer;
+  // browsers cannot set it, so the player passes it as &ref= and known
+  // hosts get their source referer by default. Propagated to segments.
+  let ref = qs.get("ref") || "";
+  try { const r = new URL(ref); if (!/^https?:$/.test(r.protocol) || hlsHostBlocked(r.hostname)) ref = ""; } catch { ref = ""; }
+  if (!ref && /(aisports\.cc|aoneroom\.com)$/i.test(u.hostname)) ref = "https://goalnivo.com/";
   const headers = {
     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A065F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36",
     Accept: "*/*",
   };
+  if (ref) { headers.Referer = ref; try { headers.Origin = new URL(ref).origin; } catch {} }
   if (req.headers.range) headers.Range = req.headers.range;
   try {
     const up = await fetch(u, { headers, redirect: "follow", signal: AbortSignal.timeout(30000) });
@@ -684,7 +692,8 @@ async function proxyHls(req, res) {
         return res.end("not a playlist");
       }
       const base = up.url || u.href;
-      const wrap = (ref) => "/api/hls?url=" + encodeURIComponent(new URL(ref, base).href);
+      const wrap = (seg) => "/api/hls?url=" + encodeURIComponent(new URL(seg, base).href) +
+        (ref ? "&ref=" + encodeURIComponent(ref) : "");
       const rewritten = text.split("\n").map((ln) => {
         const line = ln.trim();
         if (!line) return ln;

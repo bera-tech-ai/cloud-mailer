@@ -243,13 +243,13 @@ function stopPlayers(){
   if(mpegPlayer){try{mpegPlayer.pause();mpegPlayer.unload();mpegPlayer.detachMediaElement();mpegPlayer.destroy()}catch(e){}mpegPlayer=null}
   document.querySelectorAll('video').forEach(v=>{try{v.pause();v.removeAttribute('src');v.load()}catch(e){}});
 }
-const hlsProxy=url=>/^https?:\/\//i.test(url||'')?'/api/hls?url='+encodeURIComponent(url):url;
-function playUrlInto(video,url,onFatal){
+const hlsProxy=(url,ref)=>/^https?:\/\//i.test(url||'')?'/api/hls?url='+encodeURIComponent(url)+(ref?'&ref='+encodeURIComponent(ref):''):url;
+function playUrlInto(video,url,onFatal,ref){
   stopPlayers();
   const v=typeof video==='string'?document.getElementById(video):video;
   if(!v||!url)return;
   const isHls=/\.m3u8($|\?)/i.test(url);
-  const src=isHls?hlsProxy(url):url;
+  const src=isHls?hlsProxy(url,ref):url;
   let fatalFired=false;
   const fatal=()=>{if(!fatalFired){fatalFired=true;if(onFatal)onFatal()}};
   if(isHls&&window.Hls&&Hls.isSupported()){
@@ -935,11 +935,12 @@ async function viewWatch(id,params){
     bera(`/api/sports/match/${id}/streams?home=${encodeURIComponent(home)}&away=${encodeURIComponent(away)}`,20000),
     bera('/api/sports/streams/'+id,20000),
     bera('/api/sports/streams',20000)]);
-  const streams=[...(a.value?.streams||[]),...(b.value?.streams||[])].filter(s=>s&&(s.url||s.stream));
-  const chan=c.value?.channelStreams||[];
+  const streams=[...(a.value?.streams||[]),...(b.value?.streams||[])].filter(s=>s&&(s.url||s.stream)&&!s.drm);
+  const league=a.value?.event?.league||params.get('league')||'';
+  const chan=[...(a.value?.channelStreams||[]),...(b.value?.channelStreams||[]),...(c.value?.channelStreams||[])];
   const v=document.getElementById('v');
   const fallback=async(note)=>{
-    const chans=chan.length?chan:await fallbackChannels();
+    const chans=chan.length?chan:await leagueFallbackChannels(league);
     v.innerHTML=`<div class="empty"><b>${esc(note)}</b>Playing a live sports channel meanwhile — match streams appear at kick-off and are never guaranteed for a specific match.</div>
     <div id="chanbox" style="margin-top:14px"></div>`;
     renderChannelCards(document.getElementById('chanbox'),chans,{autoplay:true});
@@ -955,7 +956,7 @@ async function viewWatch(id,params){
       playUrlInto('video',streams[i].url||streams[i].stream,()=>{
         if(idx+1<streams.length)tryStream(idx+1);
         else fallback('Match stream unavailable');
-      });
+      },streams[i].headers?.Referer||streams[i].headers?.referer||'');
     };
     document.querySelectorAll('#streamtabs button').forEach(b=>b.onclick=()=>tryStream(Number(b.dataset.streamIdx)));
     tryStream(0);
@@ -987,9 +988,41 @@ async function kenyanChannels(){
   }catch(e){}
   return chans;
 }
+// Sports-channel fallback mapped by league — never general/Kenyan TV
+// (that autoplayed Akili Kids for a Premier League match).
+const LEAGUE_CHANNELS=[
+  [/premier league|fa cup|efl|championship/i,['sky sports','tnt sports','bein sports 1','dazn']],
+  [/la ?liga|copa del rey/i,['bein sports 1','dazn 1 spain','sky sports']],
+  [/serie a|coppa italia/i,['dazn','sky sports','bein']],
+  [/bundesliga/i,['sky sports','dazn','bein']],
+  [/ligue 1/i,['bein sports 1 france','bein','dazn']],
+  [/champions league|europa|conference/i,['tnt sports','bein sports 1','sky sports']],
+  [/saudi|pro league/i,['bein','sky sports']],
+  [/super lig|turk/i,['bein sports 1 turk','bein']],
+  [/primeira|portugal/i,['sport tv','bein','sky sports']],
+  [/eredivisie|netherlands/i,['espn','sky sports','bein']],
+  [/kenya|kpl/i,['bein','sky sports','tnt sports']],
+];
+const BAD_FALLBACK=/akili|kids|cartoon|news|f1|formula|nfl|darts|golf|racing|weather|music/i;
+async function leagueFallbackChannels(league){
+  const terms=(LEAGUE_CHANNELS.find(([re])=>re.test(league||''))||[])[1]||['bein sports 1','sky sports','tnt sports','dazn'];
+  const seen=new Set(),out=[];
+  for(const q of terms){
+    try{
+      const d=await bera('/api/sports/channels/search?q='+encodeURIComponent(q),120000);
+      for(const ch of (d.channels||d.results||[])){
+        const name=String(ch.name||'').replace(/^.*group-title="[^"]*",/,'').trim();
+        const stream=ch.stream||ch.url||'';
+        if(!stream||BAD_FALLBACK.test(name)||seen.has(stream))continue;
+        seen.add(stream);out.push({...ch,name,stream,url:stream,group:league||'Sports'});
+      }
+    }catch(e){}
+    if(out.length>=8)break;
+  }
+  return out.slice(0,10);
+}
 async function fallbackChannels(){
-  const chans=await kenyanChannels();
-  return chans.filter(c=>c.kind==='hls'&&c.stream);
+  return leagueFallbackChannels('');
 }
 function playChannelInto(pb,c,onFatal){
   if(!pb||!c)return;
