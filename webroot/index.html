@@ -486,13 +486,31 @@ function playBeraHls(status,video){
   }else if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=url;video.play().catch(()=>{})}
   else status.innerHTML='Stream error. Tap <b>Reload stream</b>.';
 }
+
+async function dlDirect(url,fn){
+  // CDN allows CORS (*) but 429s datacenter IPs: fetch from viewer's own
+  // connection, save blob with real filename (no stream.html).
+  const prog=document.getElementById('dlProg');
+  try{
+    const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);
+    const total=+r.headers.get('content-length')||0;const chunks=[];let got=0;
+    const reader=r.body.getReader();
+    for(;;){const{done,value}=await reader.read();if(done)break;chunks.push(value);got+=value.length;
+      if(prog)prog.textContent='Downloading '+fn+' · '+(got/1048576).toFixed(0)+(total?' / '+(total/1048576).toFixed(0):'')+' MB'+(total?' ('+Math.round(got/total*100)+'%)':'');}
+    const blob=new Blob(chunks,{type:'video/mp4'});const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    if(prog)prog.textContent='✅ Downloaded '+fn;
+  }catch(e){if(prog)prog.textContent='⚠ Direct download failed ('+e.message+'). Try Via server or Direct link.'}
+}
 async function downloadTitle(){
   const box=document.getElementById('dlBox');
   if(cur.src==='bera'){
     const fn=(cur.title+(cur.isSeries?` S${curSeason}E${curEpisode}`:'')+' '+curQuality+'p.mp4').replace(/[^\w\- .]+/g,'').trim();
     try{const streams=await browserMint();const pick=streams.find(x=>x.resolution===curQuality)||streams[0];
       const proxyUrl='/proxy?name='+encodeURIComponent(fn)+'&url='+encodeURIComponent(pick.url);
-      box.innerHTML=`<div class="actions"><a class="btn small" href="${esc(proxyUrl)}" download="${esc(fn)}">⬇ Download ${esc(pick.label)}</a><a class="btn ghost small" href="${esc(pick.url)}" target="_blank" rel="noopener">Direct link</a></div><p class="sub">${esc(fn)}${pick.size?' · '+(pick.size/1048576).toFixed(0)+' MB':''}</p>`;return}catch(e){}
+      box.innerHTML=`<div class="actions"><button class="btn small" id="dlDirectBtn">⬇ Download ${esc(pick.label)}</button><a class="btn ghost small" href="${esc(proxyUrl)}" download="${esc(fn)}">Via server</a><a class="btn ghost small" href="${esc(pick.url)}" target="_blank" rel="noopener">Direct link</a></div><p class="sub" id="dlProg">${esc(fn)}${pick.size?' · '+(pick.size/1048576).toFixed(0)+' MB':''} · downloads from your connection, keep tab open</p>`;
+      document.getElementById('dlDirectBtn').onclick=()=>dlDirect(pick.url,fn);return}catch(e){}
     const url='/api/stream?name='+encodeURIComponent(fn)+'&path='+encodeURIComponent(`/api/movies/download/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${curQuality}`);
     box.innerHTML=`<div class="actions"><a class="btn small" href="${url}" download="${esc(fn)}">⬇ Download ${curQuality}p</a></div>`;
     return;
