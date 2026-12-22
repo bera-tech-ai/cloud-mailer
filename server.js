@@ -28,7 +28,11 @@ const crypto = require("crypto");
 const PORT = process.env.PORT || 3000;
 const API_BASE = (process.env.API_BASE || "https://moviebox-pi-six.vercel.app").replace(/\/$/, "");
 const CX_API_KEY = process.env.CX_API_KEY || "";
-const BERA_API = (process.env.BERA_API_BASE || "https://api.beratech.loc.cc").replace(/\/$/, "");
+// Server-side calls go to the direct Vercel origin, not the Cloudflare
+// Worker domain: playlist generation can take >10s when providers retry,
+// and the Worker answers 502 Bad gateway before the origin finishes.
+// Public API domain for buyers stays api.beratech.loc.cc.
+const BERA_API = ((process.env.BERA_API_BASE || "").includes("beratech.loc.cc") ? "https://bera-api.vercel.app" : (process.env.BERA_API_BASE || "https://bera-api.vercel.app")).replace(/\/$/, "");
 const BERA_API_KEY = String(process.env.BERA_API_KEY || "").trim();
 const ROOT = path.join(__dirname, "webroot");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".json": "application/json" };
