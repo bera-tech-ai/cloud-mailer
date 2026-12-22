@@ -462,7 +462,7 @@ function playBeraHls(status,video){
   const url='/api/stream?path='+encodeURIComponent(`/api/movies/hls/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${curQuality}`);
   status.textContent='Connecting to stream…';
   if(window.Hls&&Hls.isSupported()){
-    hlsPlayer=new Hls({maxBufferLength:30,fragLoadingMaxRetry:8,manifestLoadingMaxRetry:4,levelLoadingMaxRetry:6,fragLoadingRetryDelay:800});
+    hlsPlayer=new Hls({maxBufferLength:30});
     hlsPlayer.loadSource(url);hlsPlayer.attachMedia(video);
     hlsPlayer.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)status.innerHTML='Stream error. Tap <b>Reload stream</b>.'});
     video.play().catch(()=>{status.textContent='Tap play on the video to start.'});
