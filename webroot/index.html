@@ -437,19 +437,15 @@ function playDirect(streams,status,video){
 }
 
 async function browserMint(){
-  // Casper bff method, phone edition: mint fresh signed URL from viewer's
-  // own IP (CDN 429s datacenter/server-minted URLs), play direct same IP.
-  const MB='https://h5-api.aoneroom.com/wefeed-h5api-bff';
-  const H={'x-client-info':'{"timezone":"Africa/Nairobi"}','x-request-lang':'en',accept:'application/json'};
-  let token='';
-  const home=await fetch(MB+'/home?host=moviebox.ph',{headers:H});
-  try{token=JSON.parse(home.headers.get('x-user')||'{}').token||''}catch(e){}
-  const q=new URLSearchParams({subjectId:cur.id,se:cur.isSeries?curSeason:0,ep:cur.isSeries?curEpisode:0,detailPath:cur.detailPath||'',host:'moviebox.ph'});
-  const r=await fetch(MB+'/subject/play?'+q,{headers:{...H,...(token?{authorization:'Bearer '+token}:{})}});
-  const d=await r.json(); const data=d.data||d;
-  const streams=(data.streams||[]).filter(x=>x.url&&!x.vipLocked).map(x=>({resolution:String(x.resolutions||''),label:(x.resolutions||'')+'p',url:x.url}));
-  if(!streams.length)throw new Error('no streams');
-  return streams;
+  // Mint via same-origin /api/mint: upstream only returns streams for a
+  // moviebox.ph videoPlayPage Referer, which browsers cannot forge and the
+  // h5-api host+token route returns hasResource:false. Server mints fresh,
+  // viewer plays the signed MP4 direct from their own connection.
+  const q=new URLSearchParams({subjectId:cur.id,detailPath:cur.detailPath||'',season:cur.isSeries?curSeason:0,episode:cur.isSeries?curEpisode:0});
+  const r=await fetch('/api/mint?'+q);
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.streams?.length)throw new Error(d.error||'no streams');
+  return d.streams;
 }
 async function watchTitle(){
   showPlayer('Connecting to stream… first load can take a few seconds');
@@ -465,13 +461,16 @@ async function watchTitle(){
     curQuality=String(pick.resolution||curQuality);
     const qSel=document.getElementById('qualitySel');if(qSel)qSel.value=curQuality;
     // Direct from the viewer's connection first (provider CDN rate-limits
-    // datacenter IPs); same-origin proxy as fallback.
-    let triedProxy=false,triedHls=false;
-    video.onerror=()=>{if(!triedProxy){triedProxy=true;status.textContent='Retrying via Cinemax proxy…';playUrlInto(video,viaProxy(pick.url))}
-      else if(!triedHls){triedHls=true;status.textContent='Switching stream…';playBeraHls(status,video)}};
-    playUrlInto(video,pick.url);
+    // datacenter IPs); same-origin proxy, then Bera HLS. Advance on error
+    // OR stall (playUrlInto owns video.onerror, so use its onFatal hook).
+    let stage=0;const gen=++watchGen;
+    const advance=()=>{if(gen!==watchGen||video.currentTime>0)return;
+      if(stage===0){stage=1;status.textContent='Retrying via Cinemax proxy…';playUrlInto(video,viaProxy(pick.url),advance);armStall()}
+      else if(stage===1){stage=2;status.textContent='Switching stream…';playBeraHls(status,video)}};
+    const armStall=()=>{const t0=Date.now();const iv=setInterval(()=>{if(gen!==watchGen||video.currentTime>0){clearInterval(iv);return}
+      if(Date.now()-t0>12000&&video.readyState<3){clearInterval(iv);advance()}},1000)};
+    playUrlInto(video,pick.url,advance);armStall();
     status.textContent='▶ '+(pick.label||curQuality+'p')+' · full playback';
-    const t0=Date.now();const stall=setInterval(()=>{if(video.currentTime>0||Date.now()-t0>15000){clearInterval(stall);if(video.currentTime===0&&video.onerror)video.onerror()}},1000);
   }catch(e){playBeraHls(status,video)}
 }
 
@@ -492,7 +491,8 @@ async function downloadTitle(){
   if(cur.src==='bera'){
     const fn=(cur.title+(cur.isSeries?` S${curSeason}E${curEpisode}`:'')+' '+curQuality+'p.mp4').replace(/[^\w\- .]+/g,'').trim();
     try{const streams=await browserMint();const pick=streams.find(x=>x.resolution===curQuality)||streams[0];
-      box.innerHTML=`<div class="actions"><a class="btn small" href="${esc(pick.url)}" download="${esc(fn)}">⬇ Download ${esc(pick.label)}</a></div><p class="sub">Direct MP4: ${esc(fn)}</p>`;return}catch(e){}
+      const proxyUrl='/proxy?name='+encodeURIComponent(fn)+'&url='+encodeURIComponent(pick.url);
+      box.innerHTML=`<div class="actions"><a class="btn small" href="${esc(proxyUrl)}" download="${esc(fn)}">⬇ Download ${esc(pick.label)}</a><a class="btn ghost small" href="${esc(pick.url)}" target="_blank" rel="noopener">Direct link</a></div><p class="sub">${esc(fn)}${pick.size?' · '+(pick.size/1048576).toFixed(0)+' MB':''}</p>`;return}catch(e){}
     const url='/api/stream?name='+encodeURIComponent(fn)+'&path='+encodeURIComponent(`/api/movies/download/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${curQuality}`);
     box.innerHTML=`<div class="actions"><a class="btn small" href="${url}" download="${esc(fn)}">⬇ Download ${curQuality}p</a></div>`;
     return;
@@ -504,7 +504,8 @@ async function downloadTitle(){
     box.innerHTML='<div class="actions">'+streams.map(s=>{
       const fn=encodeURIComponent(name+' '+(s.label||s.resolution+'p')+'.mp4');
       const size=s.size?' · '+(s.size/1048576).toFixed(0)+' MB':'';
-      return `<a class="btn small" href="${esc(s.url)}" target="_blank" rel="noopener" download="${fn}">⬇ ${esc(s.label||s.resolution+'p')}${size}</a>`;
+      const proxyUrl='/proxy?name='+fn+'&url='+encodeURIComponent(s.url);
+      return `<a class="btn small" href="${esc(proxyUrl)}" download="${fn}">⬇ ${esc(s.label||s.resolution+'p')}${size}</a>`;
     }).join('')+'</div><p class="sub">Direct MP4 download. Large files: keep this tab open until it finishes.</p>';
   }catch(e){box.innerHTML=`<p class="sub">⚠ ${esc(e.message)}</p>`}
 }

@@ -624,6 +624,52 @@ ${canonical ? `<meta property="og:url" content="${escHtml(canonical)}">` : ""}
   res.end(html);
 }
 
+
+// --- fresh stream mint (server-side, correct Referer) ---
+// Proven 2026-12-22: subject/play only returns streams when Referer is
+// https://moviebox.ph/spa/videoPlayPage/movies/<detailPath>?id=..&detailSe=..
+// Browsers cannot forge a cross-origin Referer, and h5-api.aoneroom.com with
+// host=moviebox.ph + Bearer token returns hasResource:false / 0 streams.
+// No token/cookie needed; subjectId+detailPath+se+ep in query, Referer page.
+async function mintStreams(req, res) {
+  const qs = new URL(req.url, "http://x").searchParams;
+  const subjectId = qs.get("subjectId") || "";
+  const detailPath = qs.get("detailPath") || "";
+  const se = Math.max(0, parseInt(qs.get("season") || "0", 10) || 0);
+  const ep = Math.max(0, parseInt(qs.get("episode") || "0", 10) || 0);
+  if (!/^\d{5,}$/.test(subjectId) || !/^[\w-]+$/.test(detailPath)) {
+    return sendJson(res, 400, { success: false, error: "subjectId and detailPath required" });
+  }
+  const attempts = [[se, ep]];
+  if (se || ep) attempts.push([0, 0]);
+  for (const [aSe, aEp] of attempts) {
+    for (const host of ["https://moviebox.ph", "https://movie-box.co"]) {
+      for (const path of ["/wefeed-h5api-bff/subject/play", "/wefeed-h5api-bff/subject/download"]) {
+        try {
+          const q = new URLSearchParams({ subjectId, se: aSe, ep: aEp, detailPath, _: Date.now() });
+          const referer = `${host}/spa/videoPlayPage/movies/${detailPath}?id=${subjectId}&detailSe=${aSe}&detailEp=${aEp}&lang=en`;
+          const up = await fetch(`${host}${path}?${q}`, {
+            headers: { accept: "application/json", "x-client-info": '{"timezone":"Africa/Nairobi"}', "x-request-lang": "en", referer },
+            signal: AbortSignal.timeout(12000),
+          });
+          const j = await up.json().catch(() => ({}));
+          const raw = [...(j.data?.streams || []), ...(j.data?.downloads || [])];
+          const seen = new Set(); const streams = [];
+          for (const x of raw) {
+            if (!x.url || x.vipLocked || seen.has(x.url)) continue;
+            seen.add(x.url);
+            const resNum = String(x.resolutions || x.resolution || "").match(/\d{3,4}/)?.[0] || "";
+            streams.push({ resolution: resNum, label: resNum ? resNum + "p" : "MP4", url: x.url, size: x.size ? +x.size : null, format: x.format || "MP4" });
+          }
+          streams.sort((a, b) => (+a.resolution || 9999) - (+b.resolution || 9999));
+          if (streams.length) return sendJson(res, 200, { success: true, subjectId, season: aSe, episode: aEp, streams });
+        } catch {}
+      }
+    }
+  }
+  return sendJson(res, 502, { success: false, error: "No stream available for this title/episode right now." });
+}
+
 // --- media proxy for provider CDNs (sports / live TV HLS in the browser) ---
 const ALLOWED = /(^|\.)(hakunaymatata\.com|aoneroom\.com)$/i;
 async function proxyMedia(req, res, target) {
@@ -636,7 +682,14 @@ async function proxyMedia(req, res, target) {
   };
   if (req.headers.range) headers.Range = req.headers.range;
   try {
-    const up = await fetch(u, { headers, redirect: "follow" });
+    let up = await fetch(u, { headers, redirect: "follow" });
+    if (!up.ok && /bcdnx?w\./.test(u.hostname)) {
+      // CDN twin host sometimes serves when the minted host 429/404s.
+      const alt = new URL(u); alt.hostname = u.hostname.includes("bcdnxw.") ? u.hostname.replace("bcdnxw.", "bcdnw.") : u.hostname.replace("bcdnw.", "bcdnxw.");
+      const retry = await fetch(alt, { headers, redirect: "follow" }).catch(() => null);
+      if (retry && retry.ok) up = retry;
+    }
+    if (!up.ok) return sendJson(res, 502, { success: false, error: "Stream unavailable right now. Please try again." });
     const out = { "Content-Type": up.headers.get("content-type") || "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "no-store" };
     const dlName = new URL(req.url, "http://x").searchParams.get("name");
     if (dlName) out["Content-Disposition"] = `attachment; filename="${dlName.replace(/[^\x20-\x7e"]/g, "")}"`;
@@ -746,6 +799,7 @@ function handler(req, res) {
   if (p === "/api/hls" && (req.method === "GET" || req.method === "HEAD")) return void proxyHls(req, res);
   if (p === "/api/citizen-live" && req.method === "GET") return void citizenLive(req, res);
   if (p === "/api/source" && req.method === "GET") return sendJson(res, 200, { success: true, primary: "bera-api", beraApi: BERA_API, keyMode: BERA_API_KEY ? "premium" : "test-fallback", fallback: CX_API_KEY ? "cinemax-api" : null, apk: "https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk", apkVersion: "1.3.28" });
+  if (p === "/api/mint" && req.method === "GET") return void mintStreams(req, res);
   if (p === "/proxy") {
     const target = new URL(raw, "http://x").searchParams.get("url") || "";
     return void proxyMedia(req, res, target);
