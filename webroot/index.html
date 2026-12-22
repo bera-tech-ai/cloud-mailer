@@ -448,33 +448,34 @@ async function browserMint(){
   return d.streams;
 }
 async function watchTitle(){
-  showPlayer('Connecting to stream… first load can take a few seconds');
+  showPlayer('Connecting to stream…');
   const status=document.getElementById('playStatus');
   const video=document.getElementById('video');
   video.onplaying=()=>{status.textContent='▶ Playing '+cur.title+(cur.isSeries?` S${curSeason} E${curEpisode}`:'')+' · full playback'};
   video.onwaiting=()=>{status.textContent='Buffering…'};
-  try{
-    let streams;
-    try{streams=await browserMint()}catch(e){streams=await legacyPlayback()}
-    if(!streams.length)throw new Error('No stream returned for this title yet.');
-    const pick=streams.find(s=>String(s.resolution)===curQuality)||streams[streams.length-1];
-    curQuality=String(pick.resolution||curQuality);
-    const qSel=document.getElementById('qualitySel');if(qSel)qSel.value=curQuality;
-    // Direct from the viewer's connection first (provider CDN rate-limits
-    // datacenter IPs); same-origin proxy, then Bera HLS. Advance on error
-    // OR stall (playUrlInto owns video.onerror, so use its onFatal hook).
-    let stage=0;const gen=++watchGen;
-    const advance=()=>{if(gen!==watchGen||video.currentTime>0)return;
-      if(stage===0){stage=1;status.textContent='Retrying via Cinemax proxy…';playUrlInto(video,viaProxy(pick.url),advance);armStall()}
-      else if(stage===1){stage=2;status.textContent='Switching stream…';playBeraHls(status,video)}};
-    const armStall=()=>{const t0=Date.now();const iv=setInterval(()=>{if(gen!==watchGen||video.currentTime>0){clearInterval(iv);return}
-      if(Date.now()-t0>7000&&video.readyState<3){clearInterval(iv);advance()}},1000)};
-    playUrlInto(video,pick.url,advance);armStall();
-    status.textContent='▶ '+(pick.label||curQuality+'p')+' · full playback';
-  }catch(e){playBeraHls(status,video)}
+  // HLS first: MovieBox direct MP4 + proxy both 429 (phone too), and the old
+  // direct(7s stall)->proxy(7s stall)->HLS chain took ~18s to first frame.
+  // HLS playlist+seg0 measured ~3s. Direct/proxy remain as HLS-failure fallback.
+  const gen=++watchGen;
+  playBeraHls(status,video,null,async()=>{
+    if(gen!==watchGen||video.currentTime>0)return;
+    try{
+      let streams;
+      try{streams=await browserMint()}catch(e){streams=await legacyPlayback()}
+      if(!streams.length)throw new Error('no streams');
+      const pick=streams.find(s=>String(s.resolution)===curQuality)||streams[streams.length-1];
+      let stage=0;
+      const advance=()=>{if(gen!==watchGen||video.currentTime>0)return;
+        if(stage===0){stage=1;status.textContent='Retrying via Cinemax proxy…';playUrlInto(video,viaProxy(pick.url),advance);armStall()}
+        else status.innerHTML='Stream error. Tap <b>Reload stream</b>.'};
+      const armStall=()=>{const t0=Date.now();const iv=setInterval(()=>{if(gen!==watchGen||video.currentTime>0){clearInterval(iv);return}
+        if(Date.now()-t0>7000&&video.readyState<3){clearInterval(iv);advance()}},1000)};
+      playUrlInto(video,pick.url,advance);armStall();
+    }catch(e){status.innerHTML='Stream error. Tap <b>Reload stream</b>.'}
+  });
 }
 
-function playBeraHls(status,video,quality){
+function playBeraHls(status,video,quality,onFail){
   stopPlayers();
   // Respect selected quality: forcing 720p (~2.3Mbps, 1.7-3MB/6s segments)
   // buffered constantly on phone networks. 360/480 variant is ~1.15Mbps.
@@ -487,7 +488,8 @@ function playBeraHls(status,video,quality){
     let fatalN=0;
     hlsPlayer.on(Hls.Events.ERROR,(e,d)=>{if(!d.fatal)return;
       if(d.type===Hls.ErrorTypes.NETWORK_ERROR&&++fatalN<3){try{hlsPlayer.startLoad();return}catch(err){}}
-      if(q>360){status.textContent='Switching stream…';playBeraHls(status,video,360)}
+      if(q>360){status.textContent='Switching stream…';playBeraHls(status,video,360,onFail)}
+      else if(onFail)onFail();
       else status.innerHTML='Stream error. Tap <b>Reload stream</b>.'});
     video.play().catch(()=>{status.textContent='Tap play on the video to start.'});
   }else if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=url;video.play().catch(()=>{})}
