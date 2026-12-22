@@ -468,7 +468,7 @@ async function watchTitle(){
       if(stage===0){stage=1;status.textContent='Retrying via Cinemax proxy…';playUrlInto(video,viaProxy(pick.url),advance);armStall()}
       else if(stage===1){stage=2;status.textContent='Switching stream…';playBeraHls(status,video)}};
     const armStall=()=>{const t0=Date.now();const iv=setInterval(()=>{if(gen!==watchGen||video.currentTime>0){clearInterval(iv);return}
-      if(Date.now()-t0>12000&&video.readyState<3){clearInterval(iv);advance()}},1000)};
+      if(Date.now()-t0>7000&&video.readyState<3){clearInterval(iv);advance()}},1000)};
     playUrlInto(video,pick.url,advance);armStall();
     status.textContent='▶ '+(pick.label||curQuality+'p')+' · full playback';
   }catch(e){playBeraHls(status,video)}
@@ -476,17 +476,18 @@ async function watchTitle(){
 
 function playBeraHls(status,video,quality){
   stopPlayers();
-  // 19:26 working path was the 720p HLS variant; 360 cap rejected providers.
-  const q=quality||Math.max(+curQuality||360,720);
+  // Respect selected quality: forcing 720p (~2.3Mbps, 1.7-3MB/6s segments)
+  // buffered constantly on phone networks. 360/480 variant is ~1.15Mbps.
+  const q=quality||(+curQuality||360);
   const url='/api/stream?path='+encodeURIComponent(`/api/movies/hls/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${q}`);
   status.textContent='Connecting to stream…';
   if(window.Hls&&Hls.isSupported()){
-    hlsPlayer=new Hls({maxBufferLength:30});
+    hlsPlayer=new Hls({maxBufferLength:60,maxMaxBufferLength:180,backBufferLength:30});
     hlsPlayer.loadSource(url);hlsPlayer.attachMedia(video);
     let fatalN=0;
     hlsPlayer.on(Hls.Events.ERROR,(e,d)=>{if(!d.fatal)return;
       if(d.type===Hls.ErrorTypes.NETWORK_ERROR&&++fatalN<3){try{hlsPlayer.startLoad();return}catch(err){}}
-      if(q>480){status.textContent='Switching stream…';playBeraHls(status,video,480)}
+      if(q>360){status.textContent='Switching stream…';playBeraHls(status,video,360)}
       else status.innerHTML='Stream error. Tap <b>Reload stream</b>.'});
     video.play().catch(()=>{status.textContent='Tap play on the video to start.'});
   }else if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=url;video.play().catch(()=>{})}
@@ -509,16 +510,47 @@ async function dlDirect(url,fn){
     if(prog)prog.textContent='✅ Downloaded '+fn;
   }catch(e){if(prog)prog.textContent='⚠ Direct download failed ('+e.message+'). Try Via server or Direct link.'}
 }
+async function dlHls(fn){
+  // MovieBox CDN 429s direct MP4 (phone too). Download the working HLS
+  // fMP4 instead: EXT-X-MAP init segment + all segments concatenated in
+  // order = one playable .mp4. 4 parallel fetches, retry each segment.
+  const prog=document.getElementById('dlProg');
+  const q=Math.min(+curQuality||360,480);
+  try{
+    if(prog)prog.textContent='Preparing download…';
+    const plUrl='/api/stream?path='+encodeURIComponent(`/api/movies/hls/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${q}`);
+    const pr=await fetch(plUrl);if(!pr.ok)throw new Error('playlist HTTP '+pr.status);
+    const pl=await pr.text();
+    const init=(pl.match(/#EXT-X-MAP:URI="([^"]+)"/)||[])[1];
+    const segs=pl.split('\n').map(s=>s.trim()).filter(s=>s&&!s.startsWith('#'));
+    if(!segs.length)throw new Error('no segments');
+    const urls=(init?[init]:[]).concat(segs);
+    const parts=new Array(urls.length);let next=0,done=0,bytes=0;
+    const fetchPart=async(u)=>{
+      for(let a=0;a<3;a++){try{const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
+        const b=await r.blob();if(b.size<100)throw new Error('tiny segment');return b}catch(e){if(a===2)throw e}}
+    };
+    const worker=async()=>{while(next<urls.length){const i=next++;parts[i]=await fetchPart(urls[i]);
+      done++;bytes+=parts[i].size;
+      if(prog)prog.textContent='Downloading '+fn+' · '+Math.round(done/urls.length*100)+'% · '+(bytes/1048576).toFixed(0)+' MB · keep tab open';}};
+    await Promise.all([worker(),worker(),worker(),worker()]);
+    const blob=new Blob(parts,{type:'video/mp4'});const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),120000);
+    if(prog)prog.textContent='✅ Downloaded '+fn+' ('+(bytes/1048576).toFixed(0)+' MB)';
+  }catch(e){if(prog)prog.textContent='⚠ Download failed ('+e.message+'). Tap Download to retry.'}
+}
 async function downloadTitle(){
   const box=document.getElementById('dlBox');
   if(cur.src==='bera'){
-    const fn=(cur.title+(cur.isSeries?` S${curSeason}E${curEpisode}`:'')+' '+curQuality+'p.mp4').replace(/[^\w\- .]+/g,'').trim();
+    const dlQ=Math.min(+curQuality||360,480);
+    const fn=(cur.title+(cur.isSeries?` S${curSeason}E${curEpisode}`:'')+' '+dlQ+'p.mp4').replace(/[^\w\- .]+/g,'').trim();
     try{const streams=await browserMint();const pick=streams.find(x=>x.resolution===curQuality)||streams[0];
       const proxyUrl='/proxy?name='+encodeURIComponent(fn)+'&url='+encodeURIComponent(pick.url);
-      box.innerHTML=`<div class="actions"><button class="btn small" id="dlDirectBtn">⬇ Download ${esc(pick.label)}</button><a class="btn ghost small" href="${esc(proxyUrl)}" download="${esc(fn)}">Via server</a><a class="btn ghost small" href="${esc(pick.url)}" target="_blank" rel="noopener">Direct link</a></div><p class="sub" id="dlProg">${esc(fn)}${pick.size?' · '+(pick.size/1048576).toFixed(0)+' MB':''} · downloads from your connection, keep tab open</p>`;
-      document.getElementById('dlDirectBtn').onclick=()=>dlDirect(pick.url,fn);return}catch(e){}
-    const url='/api/stream?name='+encodeURIComponent(fn)+'&path='+encodeURIComponent(`/api/movies/download/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${curQuality}`);
-    box.innerHTML=`<div class="actions"><a class="btn small" href="${url}" download="${esc(fn)}">⬇ Download ${curQuality}p</a></div>`;
+      box.innerHTML=`<div class="actions"><button class="btn small" id="dlDirectBtn">⬇ Download ${dlQ}p</button><a class="btn ghost small" href="${esc(proxyUrl)}" download="${esc(fn)}">Via server</a><a class="btn ghost small" href="${esc(pick.url)}" target="_blank" rel="noopener">Direct link</a></div><p class="sub" id="dlProg">${esc(fn)} · keep tab open until it finishes</p>`;
+      document.getElementById('dlDirectBtn').onclick=()=>dlHls(fn);return}catch(e){}
+    box.innerHTML=`<div class="actions"><button class="btn small" id="dlDirectBtn">⬇ Download ${dlQ}p</button></div><p class="sub" id="dlProg">${esc(fn)} · keep tab open until it finishes</p>`;
+    document.getElementById('dlDirectBtn').onclick=()=>dlHls(fn);
     return;
   }
   box.innerHTML='<p class="sub">Preparing download links…</p>';
