@@ -547,8 +547,11 @@ async function downloadTitle(){
     const fn=(cur.title+(cur.isSeries?` S${curSeason}E${curEpisode}`:'')+' '+dlQ+'p.mp4').replace(/[^\w\- .]+/g,'').trim();
     try{const streams=await browserMint();const pick=streams.find(x=>x.resolution===curQuality)||streams[0];
       const proxyUrl='/proxy?name='+encodeURIComponent(fn)+'&url='+encodeURIComponent(pick.url);
-      box.innerHTML=`<div class="actions"><button class="btn small" id="dlDirectBtn">⬇ Download ${dlQ}p</button><a class="btn ghost small" href="${esc(proxyUrl)}" download="${esc(fn)}">Via server</a><a class="btn ghost small" href="${esc(pick.url)}" target="_blank" rel="noopener">Direct link</a></div><p class="sub" id="dlProg">${esc(fn)} · keep tab open until it finishes</p>`;
-      document.getElementById('dlDirectBtn').onclick=()=>dlHls(fn);return}catch(e){}
+      box.innerHTML=`<div class="actions"><button class="btn small" id="dlDirectBtn">⬇ Download ${dlQ}p</button><a class="btn ghost small" href="${esc(proxyUrl)}" download="${esc(fn)}">Via server</a><a class="btn ghost small" href="#" id="dlDirectLink">Direct link</a></div><p class="sub" id="dlProg">${esc(fn)} · keep tab open until it finishes</p>`;
+      document.getElementById('dlDirectBtn').onclick=()=>dlHls(fn);
+      // Direct MP4 CDN link 429s (phone too): run the same working HLS
+      // download instead of opening the dead CDN URL.
+      document.getElementById('dlDirectLink').onclick=(e)=>{e.preventDefault();dlHls(fn)};return}catch(e){}
     box.innerHTML=`<div class="actions"><button class="btn small" id="dlDirectBtn">⬇ Download ${dlQ}p</button></div><p class="sub" id="dlProg">${esc(fn)} · keep tab open until it finishes</p>`;
     document.getElementById('dlDirectBtn').onclick=()=>dlHls(fn);
     return;
