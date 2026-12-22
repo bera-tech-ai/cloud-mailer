@@ -136,9 +136,13 @@ async function proxyBeraStream(req, res) {
     if (isDownload && dlName) { out["content-disposition"] = `attachment; filename="${dlName.endsWith(".mp4") ? dlName : dlName + ".mp4"}"`; out["content-type"] = "video/mp4"; }
     if (target.startsWith("/api/movies/hls/") && up.ok) {
       const pl = await up.text();
+      // One-hop segments: playlist (65KB) stays via this proxy with the
+      // premium key, but segment URLs point direct at Bera API (token is a
+      // 30min capability, CORS *). Bytes then count once in Vercel Fast
+      // Origin Transfer instead of in both projects (~halves per episode).
       const rewritten = pl.split("\n").map((ln) => {
-        if (ln.startsWith("/api/movies/hls-seg/")) return "/api/stream?path=" + encodeURIComponent(ln.trim());
-        return ln.replace(/URI="(\/api\/movies\/hls-seg\/[^"]+)"/g, (m, u) => 'URI="/api/stream?path=' + encodeURIComponent(u) + '"');
+        if (ln.startsWith("/api/movies/hls-seg/")) return BERA_API + ln.trim();
+        return ln.replace(/URI="(\/api\/movies\/hls-seg\/[^"]+)"/g, (m, u) => 'URI="' + BERA_API + u + '"');
       }).join("\n");
       out["content-type"] = "application/vnd.apple.mpegurl";
       delete out["content-length"];
