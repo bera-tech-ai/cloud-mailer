@@ -136,8 +136,10 @@ async function proxyBeraStream(req, res) {
     if (isDownload && dlName) { out["content-disposition"] = `attachment; filename="${dlName.endsWith(".mp4") ? dlName : dlName + ".mp4"}"`; out["content-type"] = "video/mp4"; }
     if (target.startsWith("/api/movies/hls/") && up.ok) {
       const pl = await up.text();
-      const rewritten = pl.split("\n").map((ln) => ln.startsWith("/api/movies/hls-seg/")
-        ? "/api/stream?path=" + encodeURIComponent(ln.trim()) : ln).join("\n");
+      const rewritten = pl.split("\n").map((ln) => {
+        if (ln.startsWith("/api/movies/hls-seg/")) return "/api/stream?path=" + encodeURIComponent(ln.trim());
+        return ln.replace(/URI="(\/api\/movies\/hls-seg\/[^"]+)"/g, (m, u) => 'URI="/api/stream?path=' + encodeURIComponent(u) + '"');
+      }).join("\n");
       out["content-type"] = "application/vnd.apple.mpegurl";
       delete out["content-length"];
       res.writeHead(up.status, out);
