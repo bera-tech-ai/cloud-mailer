@@ -792,12 +792,12 @@ function handler(req, res) {
   if (p.startsWith("/api/v1/") && req.method === "GET") { if (guardProxy(req, res, "json", 300)) return void proxyV1(req, res); return; }
   if (p === "/api/bera" && req.method === "GET") { if (guardProxy(req, res, "json", 300)) return void proxyBera(req, res); return; }
   if (p.startsWith("/api/sports-fallback/") && req.method === "GET") { if (guardProxy(req, res, "json", 300)) return void sportsFallback(req, res, p); return; }
-  if (p === "/api/stream" && (req.method === "GET" || req.method === "HEAD")) { if (guardProxy(req, res, "media", 900)) return void proxyBeraStream(req, res); return; }
+  if (p === "/api/stream" && (req.method === "GET" || req.method === "HEAD")) { if (rateLimited(req, "media", 900, 60000)) return sendJson(res, 429, { success: false, error: "Too many requests. Please slow down." }); return void proxyBeraStream(req, res); }
   if (p === "/api/hls" && (req.method === "GET" || req.method === "HEAD")) { if (guardProxy(req, res, "media", 900)) return void proxyHls(req, res); return; }
   if (p === "/api/citizen-live" && req.method === "GET") { if (guardProxy(req, res, "json", 300)) return void citizenLive(req, res); return; }
   if (p === "/api/source" && req.method === "GET") { if (!guardProxy(req, res, "json", 300)) return; return sendJson(res, 200, { success: true, primary: "cinemax", apk: APK_URL, apkVersion: "1.3.28" }); }
   if (p === "/proxy") {
-    if (!guardProxy(req, res, "media", 900)) return;
+    if (rateLimited(req, "media", 900, 60000)) return sendJson(res, 429, { success: false, error: "Too many requests. Please slow down." });
     const target = new URL(raw, "http://x").searchParams.get("url") || "";
     return void proxyMedia(req, res, target);
   }
