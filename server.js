@@ -125,9 +125,13 @@ async function proxyBeraStream(req, res) {
   try {
     const up = await fetch(BERA_API + target, { headers, method: req.method === "HEAD" ? "HEAD" : "GET" });
     const out = { "Cache-Control": "private, no-store", "Accept-Ranges": "bytes" };
+    const dlName = (new URL(req.url, "http://x").searchParams.get("name") || "").replace(/[^\w\- .]/g, "").trim();
+    if (isDownload && dlName) { out["content-disposition"] = `attachment; filename="${dlName.endsWith(".mp4") ? dlName : dlName + ".mp4"}"`; out["content-type"] = "video/mp4"; }
+    if (isDownload && !up.ok) return sendJson(res, 502, { success: false, error: "Download unavailable right now. Please try again." });
     for (const h of ["content-type", "content-length", "content-range", "content-disposition"]) {
       if (up.headers.get(h)) out[h] = up.headers.get(h);
     }
+    if (isDownload && dlName) { out["content-disposition"] = `attachment; filename="${dlName.endsWith(".mp4") ? dlName : dlName + ".mp4"}"`; out["content-type"] = "video/mp4"; }
     if (target.startsWith("/api/movies/hls/") && up.ok) {
       const pl = await up.text();
       const rewritten = pl.split("\n").map((ln) => ln.startsWith("/api/movies/hls-seg/")

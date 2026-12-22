@@ -435,6 +435,22 @@ function playDirect(streams,status,video){
   status.textContent='▶ '+(pick.label||curQuality+'p')+' · full playback';
   return true;
 }
+
+async function browserMint(){
+  // Casper bff method, phone edition: mint fresh signed URL from viewer's
+  // own IP (CDN 429s datacenter/server-minted URLs), play direct same IP.
+  const MB='https://h5-api.aoneroom.com/wefeed-h5api-bff';
+  const H={'x-client-info':'{"timezone":"Africa/Nairobi"}','x-request-lang':'en',accept:'application/json'};
+  let token='';
+  const home=await fetch(MB+'/home?host=moviebox.ph',{headers:H});
+  try{token=JSON.parse(home.headers.get('x-user')||'{}').token||''}catch(e){}
+  const q=new URLSearchParams({subjectId:cur.id,se:cur.isSeries?curSeason:0,ep:cur.isSeries?curEpisode:0,detailPath:cur.detailPath||'',host:'moviebox.ph'});
+  const r=await fetch(MB+'/subject/play?'+q,{headers:{...H,...(token?{authorization:'Bearer '+token}:{})}});
+  const d=await r.json(); const data=d.data||d;
+  const streams=(data.streams||[]).filter(x=>x.url&&!x.vipLocked).map(x=>({resolution:String(x.resolutions||''),label:(x.resolutions||'')+'p',url:x.url}));
+  if(!streams.length)throw new Error('no streams');
+  return streams;
+}
 async function watchTitle(){
   showPlayer('Connecting to stream… first load can take a few seconds');
   const status=document.getElementById('playStatus');
@@ -442,7 +458,8 @@ async function watchTitle(){
   video.onplaying=()=>{status.textContent='▶ Playing '+cur.title+(cur.isSeries?` S${curSeason} E${curEpisode}`:'')+' · full playback'};
   video.onwaiting=()=>{status.textContent='Buffering…'};
   try{
-    const streams=await legacyPlayback();
+    let streams;
+    try{streams=await browserMint()}catch(e){streams=await legacyPlayback()}
     if(!streams.length)throw new Error('No stream returned for this title yet.');
     const pick=streams.find(s=>String(s.resolution)===curQuality)||streams[streams.length-1];
     curQuality=String(pick.resolution||curQuality);
@@ -454,6 +471,7 @@ async function watchTitle(){
       else if(!triedHls){triedHls=true;status.textContent='Switching stream…';playBeraHls(status,video)}};
     playUrlInto(video,pick.url);
     status.textContent='▶ '+(pick.label||curQuality+'p')+' · full playback';
+    const t0=Date.now();const stall=setInterval(()=>{if(video.currentTime>0||Date.now()-t0>15000){clearInterval(stall);if(video.currentTime===0&&video.onerror)video.onerror()}},1000);
   }catch(e){playBeraHls(status,video)}
 }
 
@@ -472,8 +490,11 @@ function playBeraHls(status,video){
 async function downloadTitle(){
   const box=document.getElementById('dlBox');
   if(cur.src==='bera'){
-    const url='/api/stream?path='+encodeURIComponent(`/api/movies/download/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${curQuality}`);
-    box.innerHTML=`<div class="actions"><a class="btn small" href="${url}" download>⬇ Download ${curQuality}p</a></div>`;
+    const fn=(cur.title+(cur.isSeries?` S${curSeason}E${curEpisode}`:'')+' '+curQuality+'p.mp4').replace(/[^\w\- .]+/g,'').trim();
+    try{const streams=await browserMint();const pick=streams.find(x=>x.resolution===curQuality)||streams[0];
+      box.innerHTML=`<div class="actions"><a class="btn small" href="${esc(pick.url)}" download="${esc(fn)}">⬇ Download ${esc(pick.label)}</a></div><p class="sub">Direct MP4: ${esc(fn)}</p>`;return}catch(e){}
+    const url='/api/stream?name='+encodeURIComponent(fn)+'&path='+encodeURIComponent(`/api/movies/download/${cur.id}?season=${curSeason}&episode=${curEpisode}&quality=${curQuality}`);
+    box.innerHTML=`<div class="actions"><a class="btn small" href="${url}" download="${esc(fn)}">⬇ Download ${curQuality}p</a></div>`;
     return;
   }
   box.innerHTML='<p class="sub">Preparing download links…</p>';
