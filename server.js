@@ -136,13 +136,26 @@ async function proxyBeraStream(req, res) {
     if (isDownload && dlName) { out["content-disposition"] = `attachment; filename="${dlName.endsWith(".mp4") ? dlName : dlName + ".mp4"}"`; out["content-type"] = "video/mp4"; }
     if (target.startsWith("/api/movies/hls/") && up.ok) {
       const pl = await up.text();
-      // One-hop segments: playlist (65KB) stays via this proxy with the
-      // premium key, but segment URLs point direct at Bera API (token is a
-      // 30min capability, CORS *). Bytes then count once in Vercel Fast
-      // Origin Transfer instead of in both projects (~halves per episode).
+      // Segment URLs point at the Cloudflare seg cache (seg.beratech.loc.cc):
+      // playlist (65KB) stays via this proxy with the premium key, segments
+      // go browser -> CF Worker -> Bera API. Cache HIT = ~0 Vercel Fast
+      // Origin; MISS = same one-hop cost as direct Bera API. contentId is a
+      // deterministic hash of title/season/episode/quality/segment-count so
+      // every viewer shares one cache entry per segment (Worker must key its
+      // cache on contentId+index, NOT the full URL/token).
+      // REVERT (pre-switch snapshot e11f167): point segments back at
+      // BERA_API + ln.trim() — see cloudflare-hls-test/SNAPSHOT-pre-seg-switch.md
+      const SEG_BASE = (process.env.SEG_BASE || "https://seg.beratech.loc.cc").replace(/\/$/, "");
+      const tUrl = new URL(target, "http://x");
+      const subjectId = tUrl.pathname.split("/").pop();
+      const segCount = (pl.match(/\.ts\s*$/gm) || []).length;
+      const contentId = crypto.createHash("sha256")
+        .update([subjectId, tUrl.searchParams.get("season") || "0", tUrl.searchParams.get("episode") || "0", tUrl.searchParams.get("quality") || "0", segCount].join("|"))
+        .digest("hex").slice(0, 32);
+      const segUrl = (u) => u.replace(/^\/api\/movies\/hls-seg\/([a-f0-9]+)\/(\d+|init)\.ts$/, `${SEG_BASE}/seg/${contentId}/$1/$2.ts`);
       const rewritten = pl.split("\n").map((ln) => {
-        if (ln.startsWith("/api/movies/hls-seg/")) return BERA_API + ln.trim();
-        return ln.replace(/URI="(\/api\/movies\/hls-seg\/[^"]+)"/g, (m, u) => 'URI="' + BERA_API + u + '"');
+        if (ln.startsWith("/api/movies/hls-seg/")) return segUrl(ln.trim());
+        return ln.replace(/URI="(\/api\/movies\/hls-seg\/[^"]+)"/g, (m, u) => 'URI="' + segUrl(u) + '"');
       }).join("\n");
       out["content-type"] = "application/vnd.apple.mpegurl";
       delete out["content-length"];
