@@ -33,6 +33,59 @@ const BERA_API_KEY = String(process.env.BERA_API_KEY || "").trim();
 const ROOT = path.join(__dirname, "webroot");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".json": "application/json" };
 
+
+// --- proxy hardening: same-origin only + per-IP rate limit ---
+// Browsers send Sec-Fetch-Site on fetch/video/HLS requests; older Safari
+// may omit it, so fall back to Origin/Referer host matching. A request
+// with none of these (curl/scraper/hotlink) is refused. This stops naive
+// reuse of the premium-key proxy; a determined caller can still fake
+// headers, so rate limits below bound the damage per IP.
+function clientIp(req) {
+  const xff = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return xff || req.socket.remoteAddress || "unknown";
+}
+function sameOrigin(req) {
+  const sfs = String(req.headers["sec-fetch-site"] || "").toLowerCase();
+  if (sfs) return sfs === "same-origin";
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
+  if (!host) return false;
+  for (const h of [req.headers.origin, req.headers.referer]) {
+    if (!h) continue;
+    try { if (new URL(h).host.toLowerCase() === host) return true; } catch {}
+  }
+  return false;
+}
+const rlBuckets = new Map(); // ip|bucket -> {n, reset}
+function rateLimited(req, bucket, limit, windowMs) {
+  const now = Date.now();
+  if (rlBuckets.size > 5000) for (const [k, v] of rlBuckets) if (v.reset < now) rlBuckets.delete(k);
+  const key = clientIp(req) + "|" + bucket;
+  let b = rlBuckets.get(key);
+  if (!b || b.reset < now) { b = { n: 0, reset: now + windowMs }; rlBuckets.set(key, b); }
+  b.n++;
+  return b.n > limit;
+}
+function guardProxy(req, res, bucket, limit) {
+  if (!sameOrigin(req)) { sendJson(res, 403, { success: false, error: "Forbidden" }); return false; }
+  if (rateLimited(req, bucket, limit, 60000)) {
+    res.writeHead(429, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "60" });
+    res.end(JSON.stringify({ success: false, error: "Too many requests. Please slow down." }));
+    return false;
+  }
+  return true;
+}
+// Strip upstream-identifying top-level fields from proxied JSON.
+function scrubJson(text) {
+  try {
+    const d = JSON.parse(text);
+    if (d && typeof d === "object" && !Array.isArray(d)) {
+      delete d.provider; delete d.creator; delete d.source;
+      return JSON.stringify(d);
+    }
+  } catch {}
+  return text;
+}
+
 const sessions = new Map(); // token -> { apiToken, name, expires }
 
 function readBody(req) {
@@ -74,7 +127,7 @@ async function proxyV1(req, res) {
   }
   try {
     const up = await fetch(target, { headers: { "x-api-key": CX_API_KEY, Accept: "application/json" } });
-    const text = await up.text();
+    const text = scrubJson(await up.text());
     if (cacheable && up.ok) { v1Cache.set(target, { t: Date.now(), text }); if (v1Cache.size > 200) v1Cache.delete(v1Cache.keys().next().value); }
     res.writeHead(up.status, { "Content-Type": up.headers.get("content-type") || "application/json", "Cache-Control": cacheable && up.ok ? "private, max-age=600" : "no-store" });
     res.end(text);
@@ -99,16 +152,15 @@ async function proxyBera(req, res) {
       headers: { Accept: "application/json", ...(BERA_API_KEY ? { "x-api-key": BERA_API_KEY } : {}) },
       signal: AbortSignal.timeout(45000),
     });
-    const text = await up.text();
+    const text = scrubJson(await up.text());
     const live = /\/(live|streams|categories|fixtures|results)/.test(target);
     res.writeHead(up.status, {
       "Content-Type": up.headers.get("content-type") || "application/json",
-      "Cache-Control": up.ok ? (live ? "private, max-age=15" : "public, s-maxage=120, stale-while-revalidate=300") : "no-store",
-      "x-bera-key-mode": BERA_API_KEY ? "premium" : "test-fallback",
+      "Cache-Control": up.ok ? (live ? "private, max-age=15" : "private, max-age=120") : "no-store",
     });
     res.end(text);
   } catch (e) {
-    sendJson(res, 502, { success: false, error: "Bera API did not answer. Please try again." });
+    sendJson(res, 502, { success: false, error: "The service did not answer. Please try again." });
   }
 }
 
@@ -118,7 +170,7 @@ async function proxyBeraStream(req, res) {
   if (!/^\/api\/movies\/(play|download|hls|hls-seg)\/[A-Za-z0-9._~%/-]+(\?[A-Za-z0-9._~%&=+-]*)?$/.test(target) || target.includes("..")) {
     return sendJson(res, 400, { success: false, error: "Path not allowed" });
   }
-  if (!BERA_API_KEY) return sendJson(res, 503, { success: false, error: "Premium key not configured on this server yet." });
+  if (!BERA_API_KEY) return sendJson(res, 503, { success: false, error: "Streaming is not configured yet." });
   const isDownload = target.startsWith("/api/movies/download/");
   const headers = { "x-api-key": BERA_API_KEY };
   if (req.headers.range) headers.Range = req.headers.range;
@@ -143,7 +195,7 @@ async function proxyBeraStream(req, res) {
     for (;;) { const { done, value } = await reader.read(); if (done) break; if (!res.write(Buffer.from(value))) await new Promise((r) => res.once("drain", r)); }
     res.end();
   } catch (e) {
-    if (!res.headersSent) sendJson(res, 502, { success: false, error: "Bera API stream failed. Please try again." });
+    if (!res.headersSent) sendJson(res, 502, { success: false, error: "Stream failed. Please try again." });
     else res.end();
   }
 }
@@ -332,7 +384,7 @@ async function sportsFallback(req, res, p) {
         return sendJson(res, 404, { success: false, error: "country not found" });
       const d = await sportCached(`cats:${date}:${cc}`, 120000, () => fbCategories(date, cc || null));
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300", "x-sports-source": "fallback" });
+        "Cache-Control": "private, max-age=120" });
       return res.end(JSON.stringify(d));
     }
     if (p === "/api/sports-fallback/standings") {
@@ -705,7 +757,6 @@ async function proxyHls(req, res) {
       res.writeHead(200, {
         "Content-Type": "application/vnd.apple.mpegurl",
         "Cache-Control": "no-store",
-        "Access-Control-Allow-Origin": "*",
       });
       return res.end(rewritten);
     }
@@ -713,7 +764,6 @@ async function proxyHls(req, res) {
       "Content-Type": ct || "video/mp2t",
       "Accept-Ranges": "bytes",
       "Cache-Control": "no-store",
-      "Access-Control-Allow-Origin": "*",
     };
     for (const h of ["content-length", "content-range"]) if (up.headers.get(h)) out[h] = up.headers.get(h);
     res.writeHead(up.status, out);
@@ -732,17 +782,18 @@ function handler(req, res) {
   let p = decodeURIComponent(raw.split("?")[0]);
   const prefix = p.match(/^\/web\/[^/]+(\/.*)?$/); // BeraHost path prefix, if it reaches us
   if (prefix) p = prefix[1] || "/";
-  if (p === "/api/admin/login" && req.method === "POST") return void adminLogin(req, res);
+  if (p === "/api/admin/login" && req.method === "POST") { if (rateLimited(req, "login", 10, 600000)) return sendJson(res, 429, { ok: false, message: "Too many attempts. Try again later." }); return void adminLogin(req, res); }
   if (p === "/api/admin/stats" && req.method === "GET") return void adminStats(req, res);
   if (p === "/api/admin/logout" && req.method === "POST") return void adminLogout(req, res);
-  if (p.startsWith("/api/v1/") && req.method === "GET") return void proxyV1(req, res);
-  if (p === "/api/bera" && req.method === "GET") return void proxyBera(req, res);
-  if (p.startsWith("/api/sports-fallback/") && req.method === "GET") return void sportsFallback(req, res, p);
-  if (p === "/api/stream" && (req.method === "GET" || req.method === "HEAD")) return void proxyBeraStream(req, res);
-  if (p === "/api/hls" && (req.method === "GET" || req.method === "HEAD")) return void proxyHls(req, res);
-  if (p === "/api/citizen-live" && req.method === "GET") return void citizenLive(req, res);
-  if (p === "/api/source" && req.method === "GET") return sendJson(res, 200, { success: true, primary: "bera-api", beraApi: BERA_API, keyMode: BERA_API_KEY ? "premium" : "test-fallback", fallback: CX_API_KEY ? "cinemax-api" : null, apk: "https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk", apkVersion: "1.3.28" });
+  if (p.startsWith("/api/v1/") && req.method === "GET") { if (guardProxy(req, res, "json", 300)) return void proxyV1(req, res); return; }
+  if (p === "/api/bera" && req.method === "GET") { if (guardProxy(req, res, "json", 300)) return void proxyBera(req, res); return; }
+  if (p.startsWith("/api/sports-fallback/") && req.method === "GET") { if (guardProxy(req, res, "json", 300)) return void sportsFallback(req, res, p); return; }
+  if (p === "/api/stream" && (req.method === "GET" || req.method === "HEAD")) { if (guardProxy(req, res, "media", 900)) return void proxyBeraStream(req, res); return; }
+  if (p === "/api/hls" && (req.method === "GET" || req.method === "HEAD")) { if (guardProxy(req, res, "media", 900)) return void proxyHls(req, res); return; }
+  if (p === "/api/citizen-live" && req.method === "GET") { if (guardProxy(req, res, "json", 300)) return void citizenLive(req, res); return; }
+  if (p === "/api/source" && req.method === "GET") { if (!guardProxy(req, res, "json", 300)) return; return sendJson(res, 200, { success: true, primary: "cinemax", apk: APK_URL, apkVersion: "1.3.28" }); }
   if (p === "/proxy") {
+    if (!guardProxy(req, res, "media", 900)) return;
     const target = new URL(raw, "http://x").searchParams.get("url") || "";
     return void proxyMedia(req, res, target);
   }
@@ -759,7 +810,7 @@ function handler(req, res) {
   if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("Not found");
   }
-  res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-store" });
+  res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Frame-Options": "SAMEORIGIN" });
   fs.createReadStream(file).pipe(res);
 }
 
