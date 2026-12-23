@@ -146,14 +146,20 @@ async function proxyBeraStream(req, res) {
       // cache on contentId+index, NOT the full URL/token).
       // REVERT (pre-switch snapshot e11f167): point segments back at
       // BERA_API + ln.trim() — see cloudflare-hls-test/SNAPSHOT-pre-seg-switch.md
-      const SEG_BASE = (process.env.SEG_BASE || "https://seg.beratech.loc.cc").replace(/\/$/, "");
+      // seg.beratech.loc.cc Worker still forwards to dead Vercel (402,
+      // 2026-12-23) so segments default to this same-origin proxy.
+      // Set SEG_BASE=https://seg.beratech.loc.cc only after Worker origin
+      // is repointed to https://api.beratech.loc.cc and verified.
+      const SEG_BASE = (process.env.SEG_BASE || "proxy").replace(/\/$/, "");
       const tUrl = new URL(target, "http://x");
       const subjectId = tUrl.pathname.split("/").pop();
       const segCount = (pl.match(/\.ts\s*$/gm) || []).length;
       const contentId = crypto.createHash("sha256")
         .update([subjectId, tUrl.searchParams.get("season") || "0", tUrl.searchParams.get("episode") || "0", tUrl.searchParams.get("quality") || "0", segCount].join("|"))
         .digest("hex").slice(0, 32);
-      const segUrl = (u) => u.replace(/^\/api\/movies\/hls-seg\/([a-f0-9]+)\/(\d+|init)\.ts$/, `${SEG_BASE}/seg/${contentId}/$1/$2.ts`);
+      const segUrl = (u) => SEG_BASE === "proxy"
+        ? "/api/stream?path=" + encodeURIComponent(u)
+        : u.replace(/^\/api\/movies\/hls-seg\/([a-f0-9]+)\/(\d+|init)\.ts$/, `${SEG_BASE}/seg/${contentId}/$1/$2.ts`);
       const rewritten = pl.split("\n").map((ln) => {
         if (ln.startsWith("/api/movies/hls-seg/")) return segUrl(ln.trim());
         return ln.replace(/URI="(\/api\/movies\/hls-seg\/[^"]+)"/g, (m, u) => 'URI="' + segUrl(u) + '"');
