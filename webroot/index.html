@@ -148,6 +148,10 @@ footer{border-top:1px solid var(--line);padding:24px 16px 110px;color:var(--mut)
 .sumline{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 14px}
 .sumline span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:800;color:var(--mut)}
 .sumline b{color:var(--text)}
+.sportmenu{position:sticky;top:64px;z-index:30;background:var(--bg,#070b14);padding:8px 0 2px;margin:0 -2px}
+.sportfilters{margin:0 0 12px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.sportfilters summary{cursor:pointer;font-weight:900;color:var(--mut);padding:4px 2px}
+.sportfilters .pills{padding-top:10px}
 .sportlayout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
 .countries{position:sticky;top:118px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;overflow:hidden;max-height:calc(100vh - 140px);overflow-y:auto}
 .countries h3{margin:0;padding:11px 14px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);border-bottom:1px solid var(--line)}
@@ -858,16 +862,17 @@ async function viewSports(){
     const leagues=cats.flatMap(c=>(c.leagues||[]).map(l=>({slug:l.slug,name:l.name,count:l.count,countryCode:c.code})));
     const shown=sportCountry==='all'?leagues:leagues.filter(l=>l.countryCode===sportCountry);
     document.getElementById('v').innerHTML=`
-    <div class="sumline"><span><b>${d.matches.length}</b> matches</span>
-      <span><b>${d.liveCount}</b> live</span><span><b>${d.countryCount}</b> countries</span>
-      <span><b>${d.leagueCount}</b> leagues</span><span>${esc(fmtDay(sportDate))}</span>
-      <span>${d.src==='bera'?'Bera API':'Fallback catalogue'}</span></div>
-<div class="pills">
-          <button class="pill ${sportView==='today'?'on':''}" onclick="setSportView('today')">📅 ${isToday?'Today':'Matches'} · all</button>
-          <button class="pill ${sportView==='countries'?'on':''}" onclick="setSportView('countries')">🌍 Countries</button>
+<div class="sportmenu"><div class="pills">
+          <button class="pill ${sportView==='today'&&!sportLiveOnly?'on':''}" onclick="sportLiveOnly=false;setSportView('today')">📅 ${isToday?'Today':'Matches'} · all (${d.matches.length})</button>
+          <button class="pill ${sportLiveOnly?'on':''}" onclick="if(!sportLiveOnly)setSportLive();setSportView('today')">● LIVE (${d.liveCount})</button>
+          <button class="pill ${sportView==='countries'?'on':''}" onclick="setSportView('countries')">🌍 Countries (${d.countryCount})</button>
           <button class="pill" onclick="location.hash='#/standings'">🏆 Standings</button>
           <button class="pill" onclick="location.hash='#/live'">📺 Sports TV</button>
-        </div>
+        </div></div>
+    <div class="sumline"><span><b>${d.matches.length}</b> matches</span>
+      <span><b>${d.liveCount}</b> live</span><span><b>${d.countryCount}</b> countries</span>
+      <span><b>${d.leagueCount}</b> leagues</span><span>${esc(fmtDay(sportDate))}</span></div>
+        <details class="sportfilters"><summary>Filter by country / league</summary>
         <div class="pills">
           <button class="pill ${sportCountry==='all'?'on':''}" onclick="setSportCountry('all')">🌍 All countries (${d.matches.length})</button>
           ${countries.map(c=>`<button class="pill ${sportCountry===c.code?'on':''}" onclick="setSportCountry('${esc(c.code)}')">${esc(c.flag||'')} ${esc(c.name)}${c.count?' ('+c.count+')':''}</button>`).join('')}
@@ -875,7 +880,7 @@ async function viewSports(){
         <div class="pills">
           <button class="pill ${sportLeague==='all'?'on':''}" onclick="setSportLeague('all')">All leagues</button>
           ${shown.map(l=>`<button class="pill ${sportLeague===l.slug?'on':''}" onclick="setSportLeague('${esc(l.slug)}')">${esc(l.name)}${l.count?' ('+l.count+')':''}</button>`).join('')}
-        </div>
+        </div></details>
         <div id="sportlist">${cats.length?(sportView==='countries'?countriesAccordion(cats):flatMatches(cats)):groupedMatches(d.matches)}</div>
     `+apkBanner;
   }catch(e){document.getElementById('v').innerHTML=`<div class="empty"><b>Could not load ${sportTab}</b>${esc(e.message)}</div>`}
