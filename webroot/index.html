@@ -198,7 +198,7 @@ details.country[open] summary:after{transform:rotate(90deg)}
 
 /* ---------- Live TV: sticky player, list scrolls beneath (no scroll jump) ---------- */
 .tvlayout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:18px;align-items:start}
-.tvsticky{position:sticky;top:96px;z-index:40;background:var(--bg);padding-bottom:8px}
+.tvsticky{position:sticky;top:var(--tvhead,96px);z-index:40;background:var(--bg);padding-bottom:8px}
 .tvstage .playerwrap{margin-top:0;box-shadow:0 18px 44px rgba(0,0,0,.5)}
 .tvstage video,.tvstage iframe{width:100%;aspect-ratio:16/9;border:0;display:block;background:#000}
 .nowbar{display:flex;gap:11px;align-items:center;padding:11px 13px;background:var(--panel)}
@@ -209,7 +209,7 @@ details.country[open] summary:after{transform:rotate(90deg)}
 .livebadge.off{background:#334155}
 .tvnote{color:var(--mut);font-size:12.5px;line-height:1.55;margin:10px 2px 0}
 .tvbrowser{min-width:0}
-.tvtools{position:sticky;top:96px;z-index:35;background:var(--bg);padding:2px 0 10px}
+.tvtools{position:sticky;top:var(--tvhead,96px);z-index:35;background:var(--bg);padding:2px 0 10px}
 .tvsearch{display:flex;gap:8px}
 .tvsearch input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 15px;font-size:15.5px;outline:none}
 .tvsearch input:focus{border-color:var(--red)}
@@ -231,14 +231,20 @@ details.country[open] summary:after{transform:rotate(90deg)}
 .tvempty{padding:30px 18px;text-align:center;color:var(--mut);border:1px dashed #2a3a5c;border-radius:14px;background:var(--panel2);line-height:1.6}
 .tvempty b{color:var(--text);display:block;font-size:16px}
 @media(max-width:900px){
- .tvlayout{grid-template-columns:minmax(0,1fr);gap:6px}
- .tvsticky{top:82px;margin:0 -14px;padding:0 0 6px}
- .tvtools{top:var(--tvtools-top,82px)}
+ /* Single column, sections flattened so the sticky player/tools stick
+    within the full-height .tvlayout (whole channel list), not inside the
+    short .tvstage box — that was why the player scrolled away and the
+    search bar stuck mid-list with cards above it. */
+ .tvlayout{display:block;padding-bottom:96px}
+ .tvstage,.tvbrowser{display:contents}
+ .tvsticky{top:var(--tvhead,82px);margin:0 -14px;padding:0;z-index:40}
+ .tvtools{top:var(--tvtools-top,360px);z-index:35;margin:0 -14px;padding:8px 14px 10px;box-shadow:0 12px 24px rgba(0,0,0,.45)}
  .tvstage .playerwrap{border-radius:0;border-left:0;border-right:0}
- .tvstage video,.tvstage iframe{max-height:36vh}
+ .tvstage video,.tvstage iframe{width:100%;height:auto;aspect-ratio:16/9;max-height:none}
  .nowbar{padding:9px 12px}.nowbar img{width:36px;height:36px;flex-basis:36px}
- .tvnote{margin:8px 14px 0}
+ .tvnote{margin:8px 2px 4px}
  .tvsearch select{flex-basis:132px}
+ .tvlist{padding-bottom:8px}
 }
 </style></head><body>
 <header><div class="hwrap">
@@ -337,7 +343,7 @@ const rail=(title,items)=>items.length?`<section class="row"><h2>${esc(title)}<s
 async function moviesHomeData(){
   try{
     const [home,top]=await Promise.all([bera('/api/movies/home'),bera('/api/movies/top10?type=all').catch(()=>({results:[]}))]);
-    setSource('Powered by Bera API · Movies + Sports · full playback, not just trailers');
+    setSource('Powered by Bera API · Movies + Sports + TV · full playback, not just trailers');
     const rows=(home.rows||[]).map(r=>({title:r.title,items:(r.items||[]).map(i=>normItem(i,'bera'))})).filter(r=>r.items.length);
     return {src:'bera',top:(top.results||[]).map(i=>normItem(i,'bera')),rows};
   }catch(e){
@@ -1237,6 +1243,7 @@ function tvRenderList(){
 }
 function tvSetNow(c,status){
   const nb=document.getElementById('tvnow');if(!nb)return;
+  requestAnimationFrame(tvSyncToolsTop);
   nb.innerHTML=`${c&&c.logo?`<img src="${esc(c.logo)}" alt="" onerror="this.remove()">`:''}
     <span class="nb"><b>${esc(c?c.name:'Live TV')}</b><span class="meta">${esc(status||(c?tvMeta(c):''))}</span></span>
     <span class="livebadge${status&&/unavailable|failed/i.test(status)?' off':''}">● LIVE</span>`;
@@ -1321,8 +1328,10 @@ async function tvLoad(reset){
 window.tvRetry=()=>{cache.clear();if(tvState){tvState.page=1;tvLoad(true)}};
 function tvSyncToolsTop(){
   const stage=document.querySelector('.tvsticky');if(!stage)return;
-  const top=(window.innerWidth<=900?82:96)+stage.offsetHeight;
-  document.documentElement.style.setProperty('--tvtools-top',top+'px');
+  const head=document.querySelector('header');
+  const headH=head?head.offsetHeight:(window.innerWidth<=900?82:96);
+  document.documentElement.style.setProperty('--tvhead',headH+'px');
+  document.documentElement.style.setProperty('--tvtools-top',(headH+stage.offsetHeight)+'px');
 }
 async function viewLive(){
   heroEl.innerHTML='';
