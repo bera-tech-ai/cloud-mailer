@@ -195,6 +195,50 @@ details.country[open] summary:after{transform:rotate(90deg)}
  .bottomnav a i{display:block;font-style:normal;font-size:18px;margin-bottom:1px}
  .bottomnav a.on{background:#fff;color:#0a1020}
 }
+
+/* ---------- Live TV: sticky player, list scrolls beneath (no scroll jump) ---------- */
+.tvlayout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:18px;align-items:start}
+.tvstage{position:sticky;top:96px;z-index:40;background:var(--bg);padding-bottom:10px}
+.tvstage .playerwrap{margin-top:0;box-shadow:0 18px 44px rgba(0,0,0,.5)}
+.tvstage video,.tvstage iframe{width:100%;aspect-ratio:16/9;border:0;display:block;background:#000}
+.nowbar{display:flex;gap:11px;align-items:center;padding:11px 13px;background:var(--panel)}
+.nowbar img{width:42px;height:42px;object-fit:contain;background:#fff;border-radius:10px;padding:4px;flex:0 0 42px}
+.nowbar .nb{min-width:0;flex:1}.nowbar b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15.5px}
+.nowbar .meta{font-size:12px;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.livebadge{flex:0 0 auto;background:var(--red);color:#fff;font-size:10.5px;font-weight:900;letter-spacing:.08em;padding:5px 9px;border-radius:999px}
+.livebadge.off{background:#334155}
+.tvnote{color:var(--mut);font-size:12.5px;line-height:1.55;margin:10px 2px 0}
+.tvbrowser{min-width:0}
+.tvtools{position:sticky;top:var(--tvtools-top,96px);z-index:35;background:var(--bg);padding:2px 0 10px}
+.tvsearch{display:flex;gap:8px}
+.tvsearch input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 15px;font-size:15.5px;outline:none}
+.tvsearch input:focus{border-color:var(--red)}
+.tvsearch select{flex:0 1 168px;min-width:0;border-radius:12px;padding:0 10px;font-size:13.5px;font-weight:700}
+.tvmodes{display:flex;gap:7px;overflow:auto;padding:10px 2px 2px;scrollbar-width:none}.tvmodes::-webkit-scrollbar{display:none}
+.tvcount{color:var(--mut);font-size:12.5px;font-weight:700;margin:8px 2px}
+.tvcount b{color:var(--text)}
+.tvlist{display:grid;gap:8px}
+.tvrow{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer}
+.tvrow:hover{border-color:#2c3f63;background:var(--rowh)}
+.tvrow.on{border-color:var(--red);background:linear-gradient(90deg,rgba(229,9,20,.16),var(--panel2) 65%)}
+.tvrow img,.tvrow .tvph{width:52px;height:52px;object-fit:contain;background:#fff;border-radius:12px;padding:5px;flex:0 0 52px}
+.tvrow .tvph{display:grid;place-items:center;background:#1c2a4a;color:#fda4af;font-size:20px;padding:0}
+.tvrow .tb{min-width:0;flex:1}.tvrow b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.tvrow .meta{font-size:12px;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;margin-top:2px}
+.tvrow .playic{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;color:#fda4af;font-size:13px}
+.tvrow.on .playic{background:var(--red);border-color:var(--red);color:#fff}
+.tvmore{width:100%;margin-top:12px}
+.tvempty{padding:30px 18px;text-align:center;color:var(--mut);border:1px dashed #2a3a5c;border-radius:14px;background:var(--panel2);line-height:1.6}
+.tvempty b{color:var(--text);display:block;font-size:16px}
+@media(max-width:900px){
+ .tvlayout{grid-template-columns:minmax(0,1fr);gap:6px}
+ .tvstage{top:82px;margin:0 -14px;padding:0 0 8px}
+ .tvstage .playerwrap{border-radius:0;border-left:0;border-right:0}
+ .tvstage video,.tvstage iframe{max-height:36vh}
+ .nowbar{padding:9px 12px}.nowbar img{width:36px;height:36px;flex-basis:36px}
+ .tvnote{margin:8px 14px 0}
+ .tvsearch select{flex-basis:132px}
+}
 </style></head><body>
 <header><div class="hwrap">
 <a class="logo" href="#/home"><span class="mark">▶</span>CINE<b>MAX</b></a>
@@ -203,7 +247,7 @@ details.country[open] summary:after{transform:rotate(90deg)}
 </div><div class="srcbar" id="srcbar"><span class="dot"></span><span>Full playback in your browser — movies, series, live sports &amp; TV</span></div></header>
 <div id="hero"></div>
 <main id="app"></main>
-<footer>Cinemax by Bera Tech · Powered by <a href="https://beratech.loc.cc" style="color:#fda4af;font-weight:700">Bera API</a> (Movies + Sports, one key) · <a href="https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk" style="color:#fda4af;font-weight:700">Download Cinemax app v1.3.28</a><br>Streams are best-effort and never guaranteed for a specific match.</footer>
+<footer>Cinemax by Bera Tech · Powered by <a href="https://beratech.loc.cc" style="color:#fda4af;font-weight:700">Bera API</a> (Movies + Sports + TV, one key) · <a href="https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk" style="color:#fda4af;font-weight:700">Download Cinemax app v1.3.28</a><br>Streams are best-effort and never guaranteed for a specific match.</footer>
 <nav class="bottomnav" id="bottomnav"></nav>
 <script>
 const app=document.getElementById('app'),heroEl=document.getElementById('hero');
@@ -243,13 +287,13 @@ function stopPlayers(){
   if(mpegPlayer){try{mpegPlayer.pause();mpegPlayer.unload();mpegPlayer.detachMediaElement();mpegPlayer.destroy()}catch(e){}mpegPlayer=null}
   document.querySelectorAll('video').forEach(v=>{try{v.pause();v.removeAttribute('src');v.load()}catch(e){}});
 }
-const hlsProxy=(url,ref)=>/^https?:\/\//i.test(url||'')?'/api/hls?url='+encodeURIComponent(url)+(ref?'&ref='+encodeURIComponent(ref):''):url;
-function playUrlInto(video,url,onFatal,ref){
+const hlsProxy=(url,ref,ua)=>/^https?:\/\//i.test(url||'')?'/api/hls?url='+encodeURIComponent(url)+(ref?'&ref='+encodeURIComponent(ref):'')+(ua?'&ua='+encodeURIComponent(ua):''):url;
+function playUrlInto(video,url,onFatal,ref,ua,noFrameMs){
   stopPlayers();
   const v=typeof video==='string'?document.getElementById(video):video;
   if(!v||!url)return;
   const isHls=/\.m3u8($|\?)/i.test(url);
-  const src=isHls?hlsProxy(url,ref):url;
+  const src=isHls?hlsProxy(url,ref,ua):url;
   let fatalFired=false;
   const fatal=()=>{if(!fatalFired){fatalFired=true;if(onFatal)onFatal()}};
   if(isHls&&window.Hls&&Hls.isSupported()){
@@ -270,7 +314,7 @@ function playUrlInto(video,url,onFatal,ref){
   if(v.readyState>=2)tryPlay();else v.addEventListener('canplay',tryPlay,{once:true});
   // No frame within 15s = dead stream: let caller fall back.
   const t0=v.currentTime;
-  setTimeout(()=>{if(document.body.contains(v)&&v.currentTime<=t0&&v.readyState<3)fatal()},25000);
+  setTimeout(()=>{if(document.body.contains(v)&&v.currentTime<=t0&&v.readyState<3)fatal()},noFrameMs||25000);
 }
 const viaProxy=url=>/(hakunaymatata|aoneroom)\.com/i.test(url||'')?'/proxy?url='+encodeURIComponent(url):url;
 
@@ -1157,39 +1201,237 @@ function renderChannelCards(box,chans,opts={}){
   return playIdx;
 }
 // ---------- Live TV ----------
+// Sticky player: tapping a channel plays it in place — the page never
+// scrolls, and the list keeps scrolling beneath the player so changing
+// channel is one tap, no scrolling back up. Catalogue: Bera API TV
+// (10,453 channels · 182 countries · 29 categories) via /api/bera proxy.
+const TV_EMBEDS=[
+  {id:'embed-citizen',name:'Citizen TV Kenya',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/JjpD7OSMwjc',countryName:'Kenya',categoryNames:['General'],note:'Citizen live on YouTube is members-only; if it asks you to join, pick K24 or Inooro below.'},
+  {id:'embed-ktn',name:'KTN News Kenya',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/E7SkI8eoZNU',countryName:'Kenya',categoryNames:['News']},
+  {id:'embed-ntv',name:'NTV Kenya',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/n65C6I_OYmc',countryName:'Kenya',categoryNames:['General']},
+  {id:'embed-ramogi',name:'Ramogi TV',kind:'youtube',url:'https://www.youtube-nocookie.com/embed/QCjeln75wtI',countryName:'Kenya',categoryNames:['General']},
+];
+let tvState=null;
+const tvMeta=c=>[c.countryName||c.country||'',(c.categoryNames||c.categories||[]).join(' · ')].filter(Boolean).join(' · ');
+function tvRow(c){
+  const on=tvState&&tvState.playingId===c.id;
+  return `<button type="button" class="tvrow${on?' on':''}" data-tvid="${esc(c.id)}" aria-pressed="${on}">
+    ${c.logo?`<img src="${esc(c.logo)}" loading="lazy" alt="" onerror="this.outerHTML='<span class=tvph>📺</span>'">`:'<span class="tvph">📺</span>'}
+    <span class="tb"><b>${esc(c.name||'Channel')}</b><span class="meta">● Live${tvMeta(c)?' · '+esc(tvMeta(c)):''}</span></span>
+    <span class="playic">${on?'❚❚':'▶'}</span></button>`;
+}
+function tvRenderList(){
+  const s=tvState;if(!s)return;
+  const list=document.getElementById('tvlist');if(!list)return;
+  list.innerHTML=s.channels.length?s.channels.map(tvRow).join('')
+    :'<div class="tvempty"><b>No channels found</b>Try another country, category or search.</div>';
+  list.querySelectorAll('[data-tvid]').forEach(b=>b.onclick=()=>{
+    const c=s.channels.find(x=>String(x.id)===b.dataset.tvid);
+    if(c)tvPlay(c,0); // in place: no scrollIntoView, player is sticky
+  });
+  const cnt=document.getElementById('tvcount');
+  if(cnt)cnt.innerHTML=s.total!=null?`Showing <b>${s.channels.length}</b> of <b>${Number(s.total).toLocaleString()}</b> channels${s.label?' · '+esc(s.label):''}`:'';
+  const more=document.getElementById('tvmore');
+  if(more)more.style.display=(s.page<s.pages)?'':'none';
+}
+function tvSetNow(c,status){
+  const nb=document.getElementById('tvnow');if(!nb)return;
+  nb.innerHTML=`${c&&c.logo?`<img src="${esc(c.logo)}" alt="" onerror="this.remove()">`:''}
+    <span class="nb"><b>${esc(c?c.name:'Live TV')}</b><span class="meta">${esc(status||(c?tvMeta(c):''))}</span></span>
+    <span class="livebadge${status&&/unavailable|failed/i.test(status)?' off':''}">● LIVE</span>`;
+}
+function tvPlay(c,autoSkips){
+  const s=tvState;if(!s||!c)return;
+  s.playingId=c.id;s.playing=c;
+  const box=document.getElementById('tvplayer');if(!box)return;
+  tvRenderList(); // refresh active highlight, list position untouched
+  if(c.kind==='youtube'||/youtube(-nocookie)?\.com\/embed\//.test(c.url||'')){
+    stopPlayers();
+    const src=(c.url||'').replace('youtube.com/embed/','youtube-nocookie.com/embed/');
+    box.innerHTML=`<iframe src="${esc(src)}${src.includes('?')?'&':'?'}autoplay=1&rel=0&playsinline=1" allowfullscreen allow="autoplay;encrypted-media;picture-in-picture" title="${esc(c.name)}"></iframe>`;
+    tvSetNow(c,c.note||tvMeta(c));
+    return;
+  }
+  const streams=(c.streams&&c.streams.length?c.streams:[{url:c.stream||c.url}]).filter(x=>x&&x.url);
+  if(!streams.length){tvDead(c,autoSkips);return}
+  box.innerHTML='<video id="tvvideo" controls autoplay playsinline></video>';
+  const v=box.querySelector('video');
+  let i=0;
+  const attempt=()=>{
+    const st=streams[i];
+    tvSetNow(c,(st.quality?st.quality+' · ':'')+tvMeta(c));
+    playUrlInto(v,st.url,()=>{
+      i++;
+      if(i<streams.length&&document.body.contains(v))attempt();
+      else tvDead(c,autoSkips);
+    },st.referrer||'',st.userAgent||'',14000);
+  };
+  attempt();
+}
+function tvDead(c,autoSkips){
+  const s=tvState;
+  tvSetNow(c,'Unavailable right now — pick another channel');
+  if(!s||(autoSkips||0)>=4)return;
+  const idx=s.channels.findIndex(x=>x.id===c.id);
+  const next=s.channels.slice(idx+1).find(x=>x.kind!=='youtube');
+  if(next)setTimeout(()=>{if(tvState===s&&s.playingId===c.id)tvPlay(next,(autoSkips||0)+1)},900);
+}
+async function tvLoad(reset){
+  const s=tvState;if(!s||s.loading)return;
+  s.loading=true;
+  const list=document.getElementById('tvlist');
+  if(reset&&list)list.innerHTML=skelRows(6);
+  try{
+    let chans=[],total=null,pages=1,label='';
+    if(s.mode==='featured'){
+      const d=await bera('/api/tv/featured',300000);
+      chans=[...s.embeds,...(d.featured||[])];
+      total=chans.length;label='Featured · Kenya first';
+    }else if(s.mode==='search'){
+      const d=await bera('/api/tv/channels/search?q='+encodeURIComponent(s.q)+'&limit=60&page='+s.page,120000);
+      chans=d.channels||[];total=d.count;pages=d.pages||1;label='Search: '+s.q;
+      if(s.page===1){
+        const ke=s.embeds.filter(c=>c.name.toLowerCase().includes(s.q.toLowerCase()));
+        chans=[...ke,...chans.filter(c=>!ke.some(k=>k.name.toLowerCase()===String(c.name).toLowerCase()))];
+      }
+    }else{
+      const qs=new URLSearchParams({limit:'60',page:String(s.page)});
+      if(s.country)qs.set('country',s.country);
+      if(s.category)qs.set('category',s.category);
+      const d=await bera('/api/tv/channels?'+qs.toString(),300000);
+      chans=d.channels||[];total=d.count;pages=d.pages||1;
+      label=[s.countryName,s.categoryName].filter(Boolean).join(' · ')||'All countries';
+      if(s.page===1&&s.country==='KE'&&!s.category)
+        chans=[...s.embeds,...chans];
+    }
+    s.channels=reset?chans:[...s.channels,...chans];
+    s.total=total;s.pages=pages;s.label=label;
+    tvRenderList();
+    if(reset&&s.autoplayFirst&&s.channels.length){
+      s.autoplayFirst=false;
+      const first=s.channels.find(c=>c.kind!=='youtube')||s.channels[0];
+      if(first)tvPlay(first,0);
+    }
+  }catch(e){
+    if(list)list.innerHTML=`<div class="tvempty"><b>Could not load channels</b>${esc(e.message)}
+      <div class="actions" style="justify-content:center"><button class="btn small" onclick="tvRetry()">↻ Retry</button></div></div>`;
+  }finally{s.loading=false}
+}
+window.tvRetry=()=>{cache.clear();if(tvState){tvState.page=1;tvLoad(true)}};
+function tvSyncToolsTop(){
+  const stage=document.querySelector('.tvstage');if(!stage)return;
+  const top=(window.innerWidth<=900?82:96)+stage.offsetHeight;
+  document.documentElement.style.setProperty('--tvtools-top',top+'px');
+}
 async function viewLive(){
   heroEl.innerHTML='';
-  app.innerHTML=`<h1 class="page">📺 Live TV & Sports Channels</h1>
-  <p class="sub">Search hundreds of sports channels, plus Kenyan live TV.</p>
-  <div class="toolbar"><input id="cq" placeholder="Search channels — beIN, DAZN, Sky, Citizen…" onkeydown="if(event.key=='Enter')channelSearch()"><button class="btn" onclick="channelSearch()">Search</button></div>
-  <div id="v">${skelRows(6)}</div>`;
-  const kenyan=await kenyanChannels();
-  const kenyanHtml=`<section class="section"><h2>🇰🇪 Kenyan TV</h2><div id="kebox"></div></section>`;
-  try{
-    const d=await bera('/api/sports/channels',300000);
-    document.getElementById('v').innerHTML=kenyanHtml+`<p class="sub">Showing ${(d.channels||[]).length}${d.count?' of '+d.count:''} sports channels</p><div id="chanbox"></div>`;
-    renderChannelCards(document.getElementById('kebox'),kenyan);
-    renderChannelCards(document.getElementById('chanbox'),d.channels||[]);
-  }catch(e){
-    document.getElementById('v').innerHTML=kenyanHtml+'<div id="chanbox"></div>';
-    renderChannelCards(document.getElementById('kebox'),kenyan);
-    renderChannelCards(document.getElementById('chanbox'),await fallbackChannels());
-  }
+  tvState={mode:'featured',country:'',countryName:'',category:'',categoryName:'',q:'',
+    page:1,pages:1,total:null,channels:[],embeds:[...TV_EMBEDS],playingId:null,playing:null,
+    loading:false,autoplayFirst:true,label:''};
+  const s=tvState;
+  app.innerHTML=`<h1 class="page">📺 Live TV</h1>
+  <p class="sub">10,453 channels · 182 countries · 29 categories. Tap a channel — it plays at the top and stays there while you browse below.</p>
+  <div class="tvlayout">
+    <section class="tvstage">
+      <div class="playerwrap"><div id="tvplayer"><video controls playsinline></video></div>
+      <div class="nowbar" id="tvnow"></div></div>
+      <p class="tvnote">Citizen, KTN and NTV have no free public stream, so they play via their YouTube live embeds. K24, Inooro, Kameme and Akili Kids stream direct. Some channels are geo-restricted or go offline — a dead channel moves to the next one automatically.</p>
+    </section>
+    <section class="tvbrowser">
+      <div class="tvtools">
+        <div class="tvsearch">
+          <input id="tvq" type="search" placeholder="Search 10,453 channels — K24, BBC, beIN…" autocomplete="off">
+          <select id="tvcountry" aria-label="Country"><option value="">🌍 All countries</option><option value="KE">🇰🇪 Kenya · 40</option></select>
+        </div>
+        <div class="tvmodes" id="tvmodes">
+          <button class="pill on" data-mode="featured">⭐ Featured</button>
+          <button class="pill" data-mode="kenya">🇰🇪 Kenya</button>
+          <button class="pill" data-mode="all">🌍 All channels</button>
+        </div>
+        <div class="tvmodes" id="tvcats" style="padding-top:6px"></div>
+        <div class="tvcount" id="tvcount"></div>
+      </div>
+      <div class="tvlist" id="tvlist">${skelRows(6)}</div>
+      <button class="btn ghost tvmore" id="tvmore" style="display:none">Load more channels</button>
+      <p class="tvnote" id="tvmovienote" style="display:none">Looking for MovieRoom? It is a DStv/GOtv pay channel with no free public stream, so it is not in this catalogue — the 650 free movie channels above are the honest alternative.</p>
+    </section>
+  </div>${apkBanner}`;
+  tvSetNow(null,'Pick a channel below');
+  tvSyncToolsTop();addEventListener('resize',tvSyncToolsTop);
+  const modes=document.getElementById('tvmodes');
+  const setMode=m=>{
+    s.mode=m;s.page=1;
+    modes.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+    if(m==='kenya'){s.country='KE';s.countryName='Kenya';s.category='';s.categoryName='';s.mode='all';
+      document.getElementById('tvcountry').value='KE';syncCats()}
+    if(m==='all'&&s.country==='KE'&&!s.category){/* keep Kenya filter if chosen */}
+    if(m==='featured'){s.country='';s.countryName='';s.category='';s.categoryName='';
+      document.getElementById('tvcountry').value='';syncCats()}
+    tvLoad(true);
+  };
+  modes.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+  const catsBox=document.getElementById('tvcats');
+  const syncCats=()=>catsBox.querySelectorAll('[data-cat]').forEach(b=>
+    b.classList.toggle('on',(b.dataset.cat||'')===s.category));
+  let searchTimer=null;
+  document.getElementById('tvq').addEventListener('input',e=>{
+    clearTimeout(searchTimer);
+    searchTimer=setTimeout(()=>{
+      const q=e.target.value.trim();
+      s.q=q;s.page=1;
+      if(q.length>=2){s.mode='search';
+        modes.querySelectorAll('[data-mode]').forEach(b=>b.classList.remove('on'));}
+      else if(s.mode==='search'){s.mode='featured';
+        modes.querySelector('[data-mode="featured"]').classList.add('on');}
+      else return;
+      tvLoad(true);
+    },450);
+  });
+  document.getElementById('tvcountry').addEventListener('change',e=>{
+    s.country=e.target.value;
+    s.countryName=e.target.selectedOptions[0].textContent.replace(/^[^A-Za-z]+/,'').replace(/\s*·.*$/,'').trim();
+    if(!s.country)s.countryName='';
+    s.mode='all';s.page=1;
+    modes.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',
+      b.dataset.mode===(s.country==='KE'&&!s.category?'kenya':'all')));
+    tvLoad(true);
+  });
+  document.getElementById('tvmore').onclick=()=>{if(s.page<s.pages){s.page++;tvLoad(false)}};
+  // Citizen embed source rotates: refresh it, keep the rest pinned.
+  fetchJson('/api/citizen-live',600000).then(c=>{
+    if(c&&(c.url||c.stream)&&tvState===s){
+      s.embeds=[{...TV_EMBEDS[0],kind:c.kind||'youtube',url:c.url||c.stream,stream:c.stream||'',note:c.note||TV_EMBEDS[0].note},
+        ...TV_EMBEDS.slice(1)];
+      if(s.mode==='featured'&&s.channels.length){
+        s.channels=[...s.embeds,...s.channels.filter(x=>!String(x.id).startsWith('embed-'))];
+        tvRenderList();
+      }
+    }
+  }).catch(()=>{});
+  // Country + category filters from the catalogue (counts are real).
+  bera('/api/tv/countries',3600000).then(d=>{
+    const sel=document.getElementById('tvcountry');if(!sel||tvState!==s)return;
+    const cur=sel.value;
+    sel.innerHTML='<option value="">🌍 All countries</option>'+(d.countries||[])
+      .map(c=>`<option value="${esc(c.code)}">${c.code==='KE'?'🇰🇪 ':''}${esc(c.name)} · ${Number(c.count).toLocaleString()}</option>`).join('');
+    sel.value=cur||'';
+  }).catch(()=>{});
+  bera('/api/tv/categories',3600000).then(d=>{
+    if(tvState!==s)return;
+    const top=(d.categories||[]).slice(0,14);
+    catsBox.innerHTML='<button class="pill on" data-cat="">All categories</button>'+top.map(c=>
+      `<button class="pill" data-cat="${esc(c.id)}" data-name="${esc(c.name)}">${esc(c.name)} · ${Number(c.count).toLocaleString()}</button>`).join('');
+    catsBox.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{
+      s.category=b.dataset.cat;s.categoryName=b.dataset.name||'';
+      s.mode='all';s.page=1;syncCats();
+      modes.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('on',x.dataset.mode==='all'));
+      document.getElementById('tvmovienote').style.display=s.category==='movies'?'':'none';
+      tvLoad(true);
+    });
+  }).catch(()=>{});
+  await tvLoad(true);
+  tvSyncToolsTop();
 }
-window.channelSearch=async()=>{
-  const q=document.getElementById('cq').value.trim();if(!q)return;
-  const v=document.getElementById('v');v.innerHTML=skelRows(5);
-  const ke=(await kenyanChannels()).filter(c=>c.name.toLowerCase().includes(q.toLowerCase()));
-  try{
-    const d=await bera('/api/sports/channels/search?q='+encodeURIComponent(q),120000);
-    const chans=[...ke,...(d.channels||d.results||[])];
-    v.innerHTML=`<p class="sub">${chans.length} channels for “${esc(q)}”</p><div id="chanbox"></div>`;
-    renderChannelCards(document.getElementById('chanbox'),chans);
-  }catch(e){
-    v.innerHTML='<div id="chanbox"></div>';
-    renderChannelCards(document.getElementById('chanbox'),ke);
-  }
-};
 // ---------- Search ----------
 function viewSearch(){
   heroEl.innerHTML='';

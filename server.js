@@ -87,7 +87,7 @@ async function proxyV1(req, res) {
 
 // --- Bera API proxy: premium admin key injected server-side ---
 // /api/bera?path=/api/movies/home | /api/sports/live | ...
-const BERA_ALLOWED = /^\/api\/(movies|sports)(\/[A-Za-z0-9._~%/-]*)?(\?[A-Za-z0-9._~%&=+:-]*)?$/;
+const BERA_ALLOWED = /^\/api\/(movies|sports|tv)(\/[A-Za-z0-9._~%/-]*)?(\?[A-Za-z0-9._~%&=+:-]*)?$/;
 async function proxyBera(req, res) {
   const target = new URL(req.url, "http://x").searchParams.get("path") || "";
   if (!BERA_ALLOWED.test(target) || target.includes("..") || /\/(play|download)\//.test(target)) {
@@ -103,9 +103,10 @@ async function proxyBera(req, res) {
     });
     const text = await up.text();
     const live = /\/(live|streams|categories|fixtures|results)/.test(target);
+    const tvCatalogue = target.startsWith("/api/tv") && !target.endsWith("/stream");
     res.writeHead(up.status, {
       "Content-Type": up.headers.get("content-type") || "application/json",
-      "Cache-Control": up.ok ? (live ? "private, max-age=15" : "public, s-maxage=120, stale-while-revalidate=300") : "no-store",
+      "Cache-Control": up.ok ? (tvCatalogue ? "public, s-maxage=300, stale-while-revalidate=900" : live ? "private, max-age=15" : "public, s-maxage=120, stale-while-revalidate=300") : "no-store",
       "x-bera-key-mode": BERA_API_KEY ? "premium" : "test-fallback",
     });
     res.end(text);
@@ -753,8 +754,9 @@ async function proxyHls(req, res) {
   let ref = qs.get("ref") || "";
   try { const r = new URL(ref); if (!/^https?:$/.test(r.protocol) || hlsHostBlocked(r.hostname)) ref = ""; } catch { ref = ""; }
   if (!ref && /(aisports\.cc|aoneroom\.com)$/i.test(u.hostname)) ref = "https://goalnivo.com/";
+  const ua = (qs.get("ua") || "").replace(/[\r\n]/g, "").slice(0, 300);
   const headers = {
-    "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A065F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36",
+    "User-Agent": ua || "Mozilla/5.0 (Linux; Android 14; SM-A065F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36",
     Accept: "*/*",
   };
   if (ref) { headers.Referer = ref; try { headers.Origin = new URL(ref).origin; } catch {} }
@@ -771,7 +773,7 @@ async function proxyHls(req, res) {
       }
       const base = up.url || u.href;
       const wrap = (seg) => "/api/hls?url=" + encodeURIComponent(new URL(seg, base).href) +
-        (ref ? "&ref=" + encodeURIComponent(ref) : "");
+        (ref ? "&ref=" + encodeURIComponent(ref) : "") + (ua ? "&ua=" + encodeURIComponent(ua) : "");
       const rewritten = text.split("\n").map((ln) => {
         const line = ln.trim();
         if (!line) return ln;
