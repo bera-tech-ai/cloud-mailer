@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cinemax — Watch Movies, Series & Live Sports Free</title>
-<meta name="description" content="Cinemax web: full movies and series streaming and downloads, live football scores, fixtures, standings, match streams and sports TV — powered by Bera API. Get the free Cinemax Android app v1.3.28.">
+<meta name="description" content="Cinemax web: full movies and series streaming and downloads, live football scores, fixtures, standings, match streams and sports TV — powered by Bera API. Get the free Cinemax Android app v1.3.30.">
 <meta name="theme-color" content="#070b12">
 <meta property="og:title" content="Cinemax — Watch Movies, Series & Live Sports">
 <meta property="og:description" content="Full playback in your browser, not just trailers. Movies, series, live sports and TV.">
@@ -254,11 +254,11 @@ details.country[open] summary:after{transform:rotate(90deg)}
 <header><div class="hwrap">
 <a class="logo" href="#/home"><span class="mark">▶</span>CINE<b>MAX</b></a>
 <nav class="topnav" id="topnav"></nav>
-<a class="apkbtn" href="https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk">⬇ Get the App<small>Free Android APK · v1.3.28</small></a>
+<a class="apkbtn" href="https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk">⬇ Get the App<small>Free Android APK · v1.3.30</small></a>
 </div><div class="srcbar" id="srcbar"><span class="dot"></span><span>Full playback in your browser — movies, series, live sports &amp; TV</span></div></header>
 <div id="hero"></div>
 <main id="app"></main>
-<footer>Cinemax by Bera Tech · Powered by <a href="https://beratech.loc.cc" style="color:#fda4af;font-weight:700">Bera API</a> (Movies + Sports + TV, one key) · <a href="https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk" style="color:#fda4af;font-weight:700">Download Cinemax app v1.3.28</a><br>Streams are best-effort and never guaranteed for a specific match.</footer>
+<footer>Cinemax by Bera Tech · Powered by <a href="https://beratech.loc.cc" style="color:#fda4af;font-weight:700">Bera API</a> (Movies + Sports + TV, one key) · <a href="https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk" style="color:#fda4af;font-weight:700">Download Cinemax app v1.3.30</a><br>Streams are best-effort and never guaranteed for a specific match.</footer>
 <nav class="bottomnav" id="bottomnav"></nav>
 <script>
 const app=document.getElementById('app'),heroEl=document.getElementById('hero');
@@ -290,8 +290,8 @@ function nav(cur){
 const skelCards='<div class="skel"><div></div><div></div><div></div><div></div><div></div><div></div></div>';
 const skelRows=(n=5)=>'<div class="group"><div class="ghead">Loading…</div>'+'<div class="skelrow"></div>'.repeat(n)+'</div>';
 const apkBanner=`<section class="apkbanner"><div><h2>📱 Cinemax app — free</h2>
-<p>Downloads, offline watching, short dramas, live sports and notifications in the Android app. Latest build <b>v1.3.28</b>. If Android shows a Play Protect note, tap “Install anyway” — it is the official Cinemax build.</p></div>
-<a class="btn" href="${APK}">⬇ Download APK v1.3.28</a></section>`;
+<p>Downloads, offline watching, short dramas, live sports and notifications in the Android app. Latest build <b>v1.3.30</b>. If Android shows a Play Protect note, tap “Install anyway” — it is the official Cinemax build.</p></div>
+<a class="btn" href="${APK}">⬇ Download APK v1.3.30</a></section>`;
 let hlsPlayer=null,mpegPlayer=null;
 function stopPlayers(){
   if(hlsPlayer){try{hlsPlayer.destroy()}catch(e){}hlsPlayer=null}
@@ -370,7 +370,7 @@ function heroHtml(it){
   <div class="meta"><b>★ ${esc(it.rating||'—')}</b><span>${esc(it.year)}</span><span>${esc(it.genre)}</span><span>${it.isSeries?'Series':'Movie'}</span></div>
   <p>${esc(it.desc||'Stream the full title in your browser, or download it for offline.')}</p>
   <div class="actions"><button class="btn" onclick="location.hash='#/title/${esc(it.id)}'">▶ Watch now</button>
-  <a class="btn ghost" href="${APK}">⬇ Get app v1.3.28</a></div></div></section>`;
+  <a class="btn ghost" href="${APK}">⬇ Get app v1.3.30</a></div></div></section>`;
 }
 async function viewHome(){
   heroEl.innerHTML='';app.innerHTML=skelCards+skelRows(4);
@@ -438,7 +438,7 @@ async function viewTitle(id){
     <button class="btn" id="watchBtn">▶ Watch full ${isTv?'episode':'movie'}</button>
     <button class="btn ghost" id="dlBtn">⬇ Download</button>
     ${trailer?'<button class="btn ghost" id="trailerBtn">Trailer</button>':''}
-    <a class="btn ghost" href="${APK}">📱 App v1.3.28</a>
+    <a class="btn ghost" href="${APK}">📱 App v1.3.30</a>
   </div>
   <div class="meta" id="routeInfo"></div>
   <div id="dlBox"></div></div></section>

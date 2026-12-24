@@ -9,7 +9,7 @@ country • league on each card, like Betika), a separate Countries
 accordion browse, date navigation, standings, match
 centre (events/lineups/stats/H2H), match streams, sports TV channels and
 Kenyan live TV. Premium dark, mobile-first design with bottom navigation,
-flat match cards, country/league filters and skeleton loading. The free Android app (latest **v1.3.28**, always served
+flat match cards, country/league filters and skeleton loading. The free Android app (latest **v1.3.30**, always served
 from `releases/latest`) is promoted in the header, hero and footer.
 
 ## Data sources
