@@ -146,10 +146,11 @@ async function proxyBeraStream(req, res) {
       // cache on contentId+index, NOT the full URL/token).
       // REVERT (pre-switch snapshot e11f167): point segments back at
       // BERA_API + ln.trim() — see cloudflare-hls-test/SNAPSHOT-pre-seg-switch.md
-      // seg.beratech.loc.cc Worker still forwards to dead Vercel (402,
-      // 2026-12-23) so segments default to this same-origin proxy.
-      // Set SEG_BASE=https://seg.beratech.loc.cc only after Worker origin
-      // is repointed to https://api.beratech.loc.cc and verified.
+      // seg.beratech.loc.cc Worker origin is hdhhdhdjdnn.vercel.app
+      // (deployed d469aaa3, 2026-12-27): same-zone api.beratech.loc.cc
+      // fetch 522'd, direct vercel.app origin works. Absolute seg URLs
+      // from the Bera API playlist pass through unchanged so segments
+      // hit the Cloudflare cache, not Vercel bandwidth.
       const SEG_BASE = (process.env.SEG_BASE || "proxy").replace(/\/$/, "");
       const tUrl = new URL(target, "http://x");
       const subjectId = tUrl.pathname.split("/").pop();
@@ -157,18 +158,17 @@ async function proxyBeraStream(req, res) {
       const contentId = crypto.createHash("sha256")
         .update([subjectId, tUrl.searchParams.get("season") || "0", tUrl.searchParams.get("episode") || "0", tUrl.searchParams.get("quality") || "0", segCount].join("|"))
         .digest("hex").slice(0, 32);
-      // 2026-12-27: seg Worker fetches api.beratech.loc.cc (same CF zone,
-      // Worker-proxy route) -> 522 loop, player buffers 0:00. Direct API
-      // segments are 200 + CORS * in ~1s, so point segments straight at
-      // BERA_API. SEG_BASE=proxy keeps same-origin proxy as fallback.
+      // Relative segment URLs (API without SEG_BASE): SEG_BASE=proxy keeps
+      // same-origin proxy; SEG_BASE=https://seg.beratech.loc.cc points at
+      // the seg cache Worker. Absolute seg URLs already in the playlist
+      // are kept as-is (no direct-API rewrite — that bypassed the cache
+      // and burned Vercel Fast Origin on every segment).
       const segUrl = (u) => SEG_BASE === "proxy"
         ? "/api/stream?path=" + encodeURIComponent(u)
-        : BERA_API + u;
+        : u.replace(/^\/api\/movies\/hls-seg\/([a-f0-9]+)\/(\d+|init)\.ts$/, `${SEG_BASE}/seg/${contentId}/$1/$2.ts`);
       const rewritten = pl.split("\n").map((ln) => {
-        const seg = ln.trim().match(/^https:\/\/seg\.beratech\.loc\.cc\/seg\/[a-f0-9]+\/([a-f0-9]+)\/(\d+|init)\.ts$/);
-        if (seg) return `${BERA_API}/api/movies/hls-seg/${seg[1]}/${seg[2]}.ts`;
         if (ln.startsWith("/api/movies/hls-seg/")) return segUrl(ln.trim());
-        return ln.replace(/URI="(?:\/api\/movies\/hls-seg\/|https:\/\/seg\.beratech\.loc\.cc\/seg\/[a-f0-9]+\/)([a-f0-9]+)\/(\d+|init)\.ts"/g, (m, t, i) => `URI="${BERA_API}/api/movies/hls-seg/${t}/${i}.ts"`);
+        return ln.replace(/URI="(\/api\/movies\/hls-seg\/[^"]+)"/g, (m, u) => 'URI="' + segUrl(u) + '"');
       }).join("\n");
       out["content-type"] = "application/vnd.apple.mpegurl";
       delete out["content-length"];
