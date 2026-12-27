@@ -165,8 +165,10 @@ async function proxyBeraStream(req, res) {
         ? "/api/stream?path=" + encodeURIComponent(u)
         : BERA_API + u;
       const rewritten = pl.split("\n").map((ln) => {
+        const seg = ln.trim().match(/^https:\/\/seg\.beratech\.loc\.cc\/seg\/[a-f0-9]+\/([a-f0-9]+)\/(\d+|init)\.ts$/);
+        if (seg) return `${BERA_API}/api/movies/hls-seg/${seg[1]}/${seg[2]}.ts`;
         if (ln.startsWith("/api/movies/hls-seg/")) return segUrl(ln.trim());
-        return ln.replace(/URI="(\/api\/movies\/hls-seg\/[^"]+)"/g, (m, u) => 'URI="' + segUrl(u) + '"');
+        return ln.replace(/URI="(?:\/api\/movies\/hls-seg\/|https:\/\/seg\.beratech\.loc\.cc\/seg\/[a-f0-9]+\/)([a-f0-9]+)\/(\d+|init)\.ts"/g, (m, t, i) => `URI="${BERA_API}/api/movies/hls-seg/${t}/${i}.ts"`);
       }).join("\n");
       out["content-type"] = "application/vnd.apple.mpegurl";
       delete out["content-length"];
