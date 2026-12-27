@@ -157,9 +157,13 @@ async function proxyBeraStream(req, res) {
       const contentId = crypto.createHash("sha256")
         .update([subjectId, tUrl.searchParams.get("season") || "0", tUrl.searchParams.get("episode") || "0", tUrl.searchParams.get("quality") || "0", segCount].join("|"))
         .digest("hex").slice(0, 32);
+      // 2026-12-27: seg Worker fetches api.beratech.loc.cc (same CF zone,
+      // Worker-proxy route) -> 522 loop, player buffers 0:00. Direct API
+      // segments are 200 + CORS * in ~1s, so point segments straight at
+      // BERA_API. SEG_BASE=proxy keeps same-origin proxy as fallback.
       const segUrl = (u) => SEG_BASE === "proxy"
         ? "/api/stream?path=" + encodeURIComponent(u)
-        : u.replace(/^\/api\/movies\/hls-seg\/([a-f0-9]+)\/(\d+|init)\.ts$/, `${SEG_BASE}/seg/${contentId}/$1/$2.ts`);
+        : BERA_API + u;
       const rewritten = pl.split("\n").map((ln) => {
         if (ln.startsWith("/api/movies/hls-seg/")) return segUrl(ln.trim());
         return ln.replace(/URI="(\/api\/movies\/hls-seg\/[^"]+)"/g, (m, u) => 'URI="' + segUrl(u) + '"');
