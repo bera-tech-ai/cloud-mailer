@@ -87,7 +87,7 @@ async function proxyV1(req, res) {
 
 // --- Bera API proxy: premium admin key injected server-side ---
 // /api/bera?path=/api/movies/home | /api/sports/live | ...
-const BERA_ALLOWED = /^\/api\/(movies|sports|tv)(\/[A-Za-z0-9._~%/-]*)?(\?[A-Za-z0-9._~%&=+:-]*)?$/;
+const BERA_ALLOWED = /^\/api\/(movies|sports|tv|novels)(\/[A-Za-z0-9._~%/-]*)?(\?[A-Za-z0-9._~%&=+:-]*)?$/;
 async function proxyBera(req, res) {
   const target = new URL(req.url, "http://x").searchParams.get("path") || "";
   if (!BERA_ALLOWED.test(target) || target.includes("..") || /\/(play|download)\//.test(target)) {
