@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cinemax — Watch Movies, Series & Live Sports Free</title>
-<meta name="description" content="Cinemax web: full movies and series streaming and downloads, live football scores, fixtures, standings, match streams and sports TV — powered by Bera API. Get the free Cinemax Android app v1.3.30.">
+<meta name="description" content="Cinemax web: full movies and series streaming and downloads, live football scores, fixtures, standings, match streams and sports TV — powered by Bera API. Get the free Cinemax Android app v1.3.28.">
 <meta name="theme-color" content="#070b12">
 <meta property="og:title" content="Cinemax — Watch Movies, Series & Live Sports">
 <meta property="og:description" content="Full playback in your browser, not just trailers. Movies, series, live sports and TV.">
@@ -254,11 +254,11 @@ details.country[open] summary:after{transform:rotate(90deg)}
 <header><div class="hwrap">
 <a class="logo" href="#/home"><span class="mark">▶</span>CINE<b>MAX</b></a>
 <nav class="topnav" id="topnav"></nav>
-<a class="apkbtn" href="https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk">⬇ Get the App<small>Free Android APK · v1.3.30</small></a>
+<a class="apkbtn" href="https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk">⬇ Get the App<small>Free Android APK · v1.3.28</small></a>
 </div><div class="srcbar" id="srcbar"><span class="dot"></span><span>Full playback in your browser — movies, series, live sports &amp; TV</span></div></header>
 <div id="hero"></div>
 <main id="app"></main>
-<footer>Cinemax by Bera Tech · Powered by <a href="https://beratech.loc.cc" style="color:#fda4af;font-weight:700">Bera API</a> (Movies + Sports + TV, one key) · <a href="https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk" style="color:#fda4af;font-weight:700">Download Cinemax app v1.3.30</a><br>Streams are best-effort and never guaranteed for a specific match.</footer>
+<footer>Cinemax by Bera Tech · Powered by <a href="https://beratech.loc.cc" style="color:#fda4af;font-weight:700">Bera API</a> (Movies + Sports + TV, one key) · <a href="https://github.com/bera-tech-ai/cinemax-trial/releases/latest/download/app-release.apk" style="color:#fda4af;font-weight:700">Download Cinemax app v1.3.28</a><br>Streams are best-effort and never guaranteed for a specific match.</footer>
 <nav class="bottomnav" id="bottomnav"></nav>
 <script>
 const app=document.getElementById('app'),heroEl=document.getElementById('hero');
@@ -290,8 +290,8 @@ function nav(cur){
 const skelCards='<div class="skel"><div></div><div></div><div></div><div></div><div></div><div></div></div>';
 const skelRows=(n=5)=>'<div class="group"><div class="ghead">Loading…</div>'+'<div class="skelrow"></div>'.repeat(n)+'</div>';
 const apkBanner=`<section class="apkbanner"><div><h2>📱 Cinemax app — free</h2>
-<p>Downloads, offline watching, short dramas, live sports and notifications in the Android app. Latest build <b>v1.3.30</b>. If Android shows a Play Protect note, tap “Install anyway” — it is the official Cinemax build.</p></div>
-<a class="btn" href="${APK}">⬇ Download APK v1.3.30</a></section>`;
+<p>Downloads, offline watching, short dramas, live sports and notifications in the Android app. Latest build <b>v1.3.28</b>. If Android shows a Play Protect note, tap “Install anyway” — it is the official Cinemax build.</p></div>
+<a class="btn" href="${APK}">⬇ Download APK v1.3.28</a></section>`;
 let hlsPlayer=null,mpegPlayer=null;
 function stopPlayers(){
   if(hlsPlayer){try{hlsPlayer.destroy()}catch(e){}hlsPlayer=null}
@@ -370,7 +370,7 @@ function heroHtml(it){
   <div class="meta"><b>★ ${esc(it.rating||'—')}</b><span>${esc(it.year)}</span><span>${esc(it.genre)}</span><span>${it.isSeries?'Series':'Movie'}</span></div>
   <p>${esc(it.desc||'Stream the full title in your browser, or download it for offline.')}</p>
   <div class="actions"><button class="btn" onclick="location.hash='#/title/${esc(it.id)}'">▶ Watch now</button>
-  <a class="btn ghost" href="${APK}">⬇ Get app v1.3.30</a></div></div></section>`;
+  <a class="btn ghost" href="${APK}">⬇ Get app v1.3.28</a></div></div></section>`;
 }
 async function viewHome(){
   heroEl.innerHTML='';app.innerHTML=skelCards+skelRows(4);
@@ -438,7 +438,7 @@ async function viewTitle(id){
     <button class="btn" id="watchBtn">▶ Watch full ${isTv?'episode':'movie'}</button>
     <button class="btn ghost" id="dlBtn">⬇ Download</button>
     ${trailer?'<button class="btn ghost" id="trailerBtn">Trailer</button>':''}
-    <a class="btn ghost" href="${APK}">📱 App v1.3.30</a>
+    <a class="btn ghost" href="${APK}">📱 App v1.3.28</a>
   </div>
   <div class="meta" id="routeInfo"></div>
   <div id="dlBox"></div></div></section>
@@ -1081,12 +1081,16 @@ async function viewWatch(id,params){
     const [a,b]=await Promise.allSettled([
       bera(`/api/sports/match/${id}/streams?${q}`,attempt?0:5000),
       bera('/api/sports/streams/'+id,attempt?0:5000)]);
-    const seen=new Set();
-    streams=[...(a.value?.streams||[]),...(b.value?.streams||[])]
-      .filter(s=>{const u=s&&(s.url||s.stream);if(!u||s.drm||seen.has(u))return false;seen.add(u);return true})
+    const seen=new Set(),geoBad=c=>/geo[- ]?blocked/i.test(c?.name||'');
+    // ONLY exact matchStream:true feeds autoplay as match. League/generic
+    // channels (kind league-channel/channel, matchStream:false) are optional.
+    const exact=[a.value,b.value].filter(r=>r&&r.matchStream===true).flatMap(r=>r.streams||[]);
+    streams=exact.filter(s=>{const u=s&&(s.url||s.stream);if(!u||s.drm||s.kind==='league-channel'||s.kind==='channel'||seen.has(u))return false;seen.add(u);return true})
       .sort((x,y)=>(y.alive===true)-(x.alive===true));
     league=a.value?.event?.league||league;
-    chan=[...(a.value?.channelStreams||[]),...(b.value?.channelStreams||[])];
+    const cseen=new Set();
+    chan=[a.value,b.value].flatMap(r=>[...(r?.leagueChannels||[]),...(r?.channelStreams||[]),...((r&&r.matchStream!==true)?(r.streams||[]):[])])
+      .filter(c=>{const u=c&&(c.url||c.stream);if(!u||geoBad(c)||cseen.has(u))return false;cseen.add(u);return true});
     if(streams.some(s=>s.alive===true))break;
     if(attempt<2&&streams.length&&!streams.some(s=>s.alive===true))streams=[];
   }
@@ -1094,7 +1098,7 @@ async function viewWatch(id,params){
     const chans=chan.length?chan:await leagueFallbackChannels(league);
     v.innerHTML=`<div class="empty"><b>${esc(note)}</b>No live feed found for this match right now. The channels below are Live TV — <b>not this match</b> — tap one only if you want a channel meanwhile.</div>
     <div class="actions" style="margin:12px 0"><button class="btn" onclick="location.reload()">↻ Retry match stream</button></div>
-    <h2 class="section">Optional Live TV channels</h2><div id="chanbox"></div>`;
+    <h2 class="section">Optional league / Live TV channels — not this match</h2><div id="chanbox"></div>`;
     renderChannelCards(document.getElementById('chanbox'),chans);
   };
   if(streams.length){
@@ -1165,7 +1169,7 @@ async function leagueFallbackChannels(league){
       for(const ch of (d.channels||d.results||[])){
         const name=String(ch.name||'').replace(/^.*group-title="[^"]*",/,'').trim();
         const stream=ch.stream||ch.url||'';
-        if(!stream||BAD_FALLBACK.test(name)||seen.has(stream))continue;
+        if(!stream||BAD_FALLBACK.test(name)||/geo[- ]?blocked/i.test(name)||seen.has(stream))continue;
         seen.add(stream);out.push({...ch,name,stream,url:stream,group:league||'Sports'});
       }
     }catch(e){}
@@ -1192,6 +1196,7 @@ function playChannelInto(pb,c,onFatal){
 }
 function renderChannelCards(box,chans,opts={}){
   if(!box)return;
+  chans=(chans||[]).filter(c=>!/geo[- ]?blocked/i.test(c?.name||''));
   box._chans=chans;
   box.innerHTML=(chans.length?`<div class="chan-grid">${chans.map((c,i)=>`<article class="chan-card">
     <div class="chan">${c.logo?`<img src="${esc(c.logo)}" loading="lazy" onerror="this.remove()">`:''}
